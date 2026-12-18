@@ -54,13 +54,16 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 16px;min-height:42px;font-weight:600}
 .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.big{min-height:56px;font-size:17px;padding:10px 26px;width:100%;border-radius:14px}
-.wk{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px 20px;margin:0 0 16px}
-.wk-num{flex:0 0 auto;min-width:150px}
-.wk-num + .wk-num{padding-left:24px;border-left:1px solid var(--border)}
-.wk-num b{font-size:44px;line-height:1;color:var(--brand);font-weight:800;letter-spacing:-.02em}
-.wk-num .u{font-size:16px;font-weight:700;color:var(--ink);margin-left:4px}
-.wk-num small{display:block;color:var(--sub);font-size:13px;margin-top:6px}
-.wk-days{flex:1 1 320px;max-width:560px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px) / 7);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+.wk{display:flex;align-items:stretch;gap:16px 0;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px 20px;margin:0 0 16px}
+.wk-streak{flex:1 1 420px;max-width:640px;display:flex;flex-direction:column;gap:10px;padding-right:24px}
+.wk-head{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.wk-head b,.wk-learn b{font-size:36px;line-height:1;color:var(--brand);font-weight:800;letter-spacing:-.02em}
+.wk-head .u,.wk-learn .u{font-size:15px;font-weight:700;color:var(--ink)}
+.wk-head small,.wk-learn small{color:var(--sub);font-size:13px}
+.wk-head small{margin-left:auto}
+.wk-learn{flex:0 0 auto;min-width:150px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding-left:24px;border-left:1px solid var(--border)}
+.wk-learn .row{display:flex;align-items:baseline;gap:4px}
+.wk-days{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px) / 7);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
 .wk-days::-webkit-scrollbar{display:none}
 .wk-d{scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 10px;border-radius:14px;color:var(--sub);font-size:12px}
 .wk-d .dt{font-size:15px;font-weight:700;color:var(--text)}
@@ -71,7 +74,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .wk-d.today:not(.on) .ck{border-style:dashed;border-color:var(--brand)}
 .wk-d.pop .ck{animation:pop .6s cubic-bezier(.2,1.6,.4,1) .5s both}
 @keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
-@media(max-width:640px){.wk{padding:16px 14px}.wk-num{min-width:0;flex:1 1 0}.wk-num + .wk-num{padding-left:16px}.wk-days{flex-basis:100%;max-width:none}.wk-num b{font-size:38px}}
+@media(max-width:640px){.wk{padding:14px}.wk-streak{flex-basis:100%;max-width:none;padding-right:0}.wk-learn{flex-basis:100%;flex-direction:row;justify-content:flex-start;align-items:baseline;padding:12px 0 0;border-left:0;border-top:1px solid var(--border)}.wk-learn small{margin-left:auto}.wk-head b,.wk-learn b{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.wk-d.pop .ck{animation:none}}
 
 /* 練習画面 */
@@ -612,7 +615,7 @@ function weekHTML(){
   }
   const sub = best > sk ? `最長 ${best}日` : done && sk > 1 ? "いまが最長です" : "";
   const lc = learnedCount(), lt = LOG[today]?.m || 0;
-  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-num"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span><small>${lt ? `今日 +${lt}` : "30日以上先まで出ないもの"}</small></div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
+  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-streak"><div class="wk-head"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></div><div class="wk-learn"><div class="row"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span></div>${lt ? `<small>今日 +${lt}</small>` : ""}</div></section>`;
 }
 function slideWeek(){
   const el = $("wkDays"); if (!el) return;
