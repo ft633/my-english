@@ -302,24 +302,39 @@ function mergeState(r){
 }
 let dirty = false, saving = false, saveT = null;
 function setSync(t, warn){ const el = $("sync"); if (el){ el.textContent = t; el.classList.toggle("warn", !!warn); } }
-function markDirty(){ dirty = true; setSync("保存待ち"); clearTimeout(saveT); saveT = setTimeout(flush, 1500); }
+// 保存の仕方（2026-12-18 変更）：答えるたびに gist へ書くと GitHub の書き込み回数の上限に当たり、保存が止まった。
+// いまは、変わるたびにまずこの端末（localStorage）へ書き、gist へは2分に1回まとめて送る。画面を閉じる、隠す、セットを終えたときはすぐ送る。
+// 断られたら10分待ってから送り直す。開いたときは gist と端末の分を合わせる（カードごとに新しいほう）
+const CACHE_KEY = "state-cache", SAVE_EVERY = 120000;
+let lastSave = 0, backoff = 0;
+function cacheLocal(){ try { localStorage.setItem(CACHE_KEY, JSON.stringify({ srs: SRS, log: LOG, conf, marks, tm: TM })); } catch (e) {} }
+function schedule(ms){
+  if (saveT) return;
+  const wait = ms ?? Math.max(5000, lastSave + SAVE_EVERY - Date.now(), backoff - Date.now());
+  saveT = setTimeout(() => { saveT = null; flush(); }, wait);
+}
+function markDirty(){ dirty = true; cacheLocal(); if (!saving && Date.now() >= backoff) setSync("保存待ち"); schedule(); }
 async function flush(){
   if (!dirty || saving || !STATE_ID) return;
+  if (Date.now() < backoff) return schedule();
   saving = true; dirty = false; setSync("保存中…");
   try {
     await gh("/gists/" + STATE_ID, { method: "PATCH", body: JSON.stringify({ files: { "state.json": { content: JSON.stringify({ v: 1, srs: SRS, log: LOG, conf, marks, tm: TM }) } } }) });
-    setSync("保存済み");
-  } catch (e) { dirty = true; setSync("未保存（通信を確認）", true); }
+    lastSave = Date.now(); setSync("保存済み");
+  } catch (e) {
+    dirty = true;
+    if (e.status === 403 || e.status === 429) backoff = Date.now() + 10 * 60000;
+    setSync("この端末に保存中（あとで送ります）", true);
+  }
   saving = false;
-  if (dirty){ clearTimeout(saveT); saveT = setTimeout(flush, 5000); }
+  if (dirty) schedule();
 }
 async function pull(){
   if (!STATE_ID || !ready) return;
-  if (dirty) await flush();
   try {
     const g = await gh("/gists/" + STATE_ID);
     if (mergeState(JSON.parse(await fileText(g.files["state.json"])))){ rebuild(); if (!session && (location.hash || "#today") === "#today") renderDash(); else renderHead(); }
-    if (!dirty) setSync("保存済み");
+    if (!dirty && Date.now() >= backoff) setSync("保存済み");
   } catch (e) { if (e.status === 401) return needSetup("トークンが無効になっています。もう一度貼り付けてください。"); setSync("オフライン", true); }
 }
 addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else pull(); });
@@ -541,7 +556,7 @@ function startSession(k, chain){
   nextCard();
 }
 function endSession(){
-  if (session) markDirty();
+  if (session){ markDirty(); flush(); }
   session = null; $("study").hidden = true; $("dash").hidden = false; renderDash();
 }
 function nextCard(){
@@ -941,6 +956,8 @@ async function start(){
     SEED = {};
     for (const c of [...ACT, ...PAS, ...DLY]) if (c.seed){ const x = c.seed; SEED[c.i] = x.r ? { r: x.r, dd: x.due, g: x.r === "easy" ? 7 : 0 } : x; }
     mergeState(JSON.parse(s));
+    // 送れないまま閉じた分がこの端末に残っていれば合わせて、すぐ送る
+    try { const c = ls.get(CACHE_KEY); if (c && mergeState(JSON.parse(c))){ dirty = true; schedule(3000); } } catch (e) {}
   } catch (e){
     if (e.status === 401) return needSetup("トークンが無効になっています。もう一度貼り付けてください。");
     if (e.status === 404){ ls.set("gh-cards", null); ls.set("gh-state", null); CARDS_ID = STATE_ID = null; return needSetup("保存場所（gist）が見つかりません。"); }
