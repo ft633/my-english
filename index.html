@@ -7,10 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My English">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#1a6ac9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link rel="icon" href="favicon-64.png">
 <title>My English Expressions</title>
 <style>
 :root{color-scheme:light dark;
@@ -35,7 +35,7 @@ nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;bord
 nav a[aria-current=page]{background:rgba(255,255,255,.18);color:#fff}
 .hdstat{display:none}
 .hdstat b{color:var(--ink)}
-main{padding:20px 0 40px}
+main.wrap{padding-top:20px;padding-bottom:40px}
 .msg{color:var(--sub);padding:20px 0}
 [hidden]{display:none!important}
 
@@ -147,7 +147,7 @@ select{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--b
 .setup input{font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);width:100%}
 .setup .err{color:var(--bad);min-height:1.2em}
 .setup .small{font-size:12.5px;color:var(--sub)}
-@media(max-width:640px){.hdstat{display:none}nav a{padding:0 9px}.card{padding:18px 16px 14px}}
+@media(max-width:640px){.hdstat{display:none}nav a{padding:0 9px}.hd{padding-top:6px;padding-bottom:6px}.sync{order:2}nav{order:3;width:100%}.card{padding:18px 16px 14px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -304,11 +304,46 @@ let session = null, undoStack = [];
 let voices = [];
 const loadVoices = () => { try { voices = (speechSynthesis.getVoices() || []).filter(v => /^en(-|_)/i.test(v.lang)); } catch (e) {} };
 try { loadVoices(); speechSynthesis.onvoiceschanged = () => { loadVoices(); if (location.hash === "#prefs") renderPrefs(); }; } catch (e) {}
-function speakText(t){
+// 録音した音声（gist の mp3）を優先し、ないときだけ端末の読み上げを使う
+// ファイル名は「salt|文」の SHA-1 の先頭20桁。作る側は my-voice/build/audio_texts.js と同じ規則
+let AUDIO = null; // { base, salt }
+const AUD = new Audio(); AUD.preload = "auto";
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+let unlocked = false, playSeq = 0;
+// iPhone では最初のタップで音を出せる状態にしておく（以後は同じ要素で再生できる）
+function unlockAudio(){ if (unlocked) return; unlocked = true; try { AUD.src = SILENT; AUD.play().catch(() => {}); } catch (e) {} }
+addEventListener("pointerdown", unlockAudio, true); addEventListener("keydown", unlockAudio, true);
+const cleanTxt = t => String(t || "").replace(/[　-鿿＀-￯]+/g, " ").replace(/~|〜|\.\.\./g, " ").replace(/\s+/g, " ").trim();
+const audioMemo = new Map();
+function audioUrl(txt){
+  if (!AUDIO || !txt || !window.crypto?.subtle) return Promise.resolve(null);
+  if (audioMemo.has(txt)) return audioMemo.get(txt);
+  const p = (async () => {
+    const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(AUDIO.salt + "|" + txt));
+    const url = AUDIO.base + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20) + ".mp3";
+    let cache = null; try { cache = await caches.open("my-english-audio-v1"); } catch (e) {}
+    let r = cache && await cache.match(url);
+    if (!r){ r = await fetch(url); if (!r.ok) return null; if (cache) cache.put(url, r.clone()).catch(() => {}); }
+    return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }));
+  })().catch(() => null);
+  audioMemo.set(txt, p);
+  p.then(u => { if (!u) audioMemo.delete(txt); });
+  return p;
+}
+function stopAudio(){ playSeq++; try { AUD.pause(); } catch (e) {} try { window.speechSynthesis?.cancel(); } catch (e) {} }
+async function speakText(t){
+  const txt = cleanTxt(t); if (!txt) return;
+  stopAudio(); const my = playSeq;
+  const url = await audioUrl(txt);
+  if (my !== playSeq) return;
+  if (url){
+    try { AUD.src = url; AUD.playbackRate = +conf.rate || 1; AUD.preservesPitch = true; AUD.webkitPreservesPitch = true; await AUD.play(); return; } catch (e) { if (my !== playSeq) return; }
+  }
+  ttsSpeak(txt);
+}
+function ttsSpeak(txt){
   try {
-    const s = window.speechSynthesis; if (!s || !t) return;
-    const txt = String(t).replace(/[　-鿿＀-￯]+/g, " ").replace(/~|〜|\.\.\./g, " ").trim();
-    if (!txt) return;
+    const s = window.speechSynthesis; if (!s || !txt) return;
     s.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = "en-US";
@@ -443,7 +478,7 @@ function nextD(s, easy){
 /* ================= 練習の進め方 ================= */
 const ORDER = ["a", "p", "d"];
 function startSession(k, chain){
-  try { window.speechSynthesis?.cancel(); } catch (e) {}
+  stopAudio();
   if (k === "d") session = { k, chain, list: planD(), pos: 0, dots: [], revealed: false, showJa: false };
   else { const p = planAP(k); session = { k, chain, learn: p.learn, rev: p.rev, nw: p.nw, total: p.learn.length + p.rev.length + p.nw.length, done: 0, cur: null, revealed: false }; }
   $("dash").hidden = true; $("study").hidden = false;
@@ -514,6 +549,13 @@ function reveal(){
   if (S.k === "a" && conf.autoA) speakText(c.b);
   if (S.k === "p" && conf.autoP) speakText(c.f);
 }
+// 表を出した時点で裏の音声を取りに行き、めくったらすぐ鳴るようにする
+function prefetchCur(){
+  const S = session; if (!S || !S.cur || !AUDIO) return;
+  const c = BY[S.cur]; if (!c) return;
+  const ts = S.k === "a" ? [c.b] : S.k === "d" ? [dailyCard(S.cur).f] : [c.f, firstEnglishLine(c.b)];
+  for (const t of ts) audioUrl(cleanTxt(t));
+}
 function speakCur(){
   const S = session; if (!S || !S.cur) return;
   const c = BY[S.cur];
@@ -552,6 +594,7 @@ $("dash").addEventListener("click", e => {
 /* ================= 画面：練習 ================= */
 function renderStudy(){
   const S = session, box = $("study"); if (!S) return;
+  prefetchCur();
   const sec = SECS[S.k];
   if (!S.cur){
     const nxt = S.chain ? ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => remaining(k)) : null;
@@ -707,7 +750,7 @@ function renderPrefs(){
       ${chk("autoA", "意識して覚える英語：答えを見たら英文を読む")}
       ${chk("autoP", "これまで出てきた英語：答えを見たら表の英語を読む")}
       ${chk("autoD", "毎日見る英語：自動で読む（ふだんは🔊を押したときだけ）")}
-      <label class="pr"><span>声<small>${voices.length ? "端末に入っている英語の声" : "この端末では声の一覧が取れませんでした"}</small></span><select id="c-voice"><option value="">自動</option>${voices.map(v => `<option value="${esc(v.name)}"${v.name === conf.voice ? " selected" : ""}>${esc(v.name)}（${esc(v.lang)}）</option>`).join("")}</select></label>
+      <label class="pr"><span>読み上げの声<small>録音がない文だけに使います</small></span><select id="c-voice"><option value="">自動</option>${voices.map(v => `<option value="${esc(v.name)}"${v.name === conf.voice ? " selected" : ""}>${esc(v.name)}（${esc(v.lang)}）</option>`).join("")}</select></label>
       <label class="pr"><span>速さ</span><select id="c-rate">${[0.8, 0.9, 1, 1.1, 1.2].map(r => `<option value="${r}"${+conf.rate === r ? " selected" : ""}>${r}</option>`).join("")}</select></label>
       <div><button class="btn" id="tryVoice" type="button">🔊 試しに聞く</button></div></div>
     <div class="pg"><h3>同期</h3><p style="margin:0;font-size:14px">記録は答えるたびに GitHub の secret gist に保存され、ページを開き直したり戻ってきたりしたときにほかの端末の分を取り込みます。</p>
@@ -798,7 +841,8 @@ async function start(){
   try {
     if (!CARDS_ID || !STATE_ID) await findGists();
     const [cg, sg] = await Promise.all([gh("/gists/" + CARDS_ID), gh("/gists/" + STATE_ID)]);
-    const [a, p, d, m, s] = await Promise.all([fileText(cg.files["active.json"], true), fileText(cg.files["passive.json"], true), fileText(cg.files["daily.json"], true), fileText(cg.files["mine.json"], true), fileText(sg.files["state.json"])]);
+    const [a, p, d, m, s, au] = await Promise.all([fileText(cg.files["active.json"], true), fileText(cg.files["passive.json"], true), fileText(cg.files["daily.json"], true), fileText(cg.files["mine.json"], true), fileText(sg.files["state.json"]), cg.files["audio.json"] ? fileText(cg.files["audio.json"]) : null]);
+    try { AUDIO = au ? JSON.parse(au) : null; } catch (e) { AUDIO = null; }
     ACT = JSON.parse(a); PAS = JSON.parse(p); DLY = JSON.parse(d); items = JSON.parse(m).items || [];
     SEED = {};
     for (const c of [...ACT, ...PAS, ...DLY]) if (c.seed){ const x = c.seed; SEED[c.i] = x.r ? { r: x.r, dd: x.due, g: x.r === "easy" ? 7 : 0 } : x; }
