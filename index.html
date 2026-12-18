@@ -106,7 +106,8 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .subacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .subacts button{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--sub)}
 .acts .k{opacity:.7}
-@media(hover:none){.acts .k{display:none}}
+.subacts .k{opacity:.55;font-size:.9em}
+@media(hover:none){.acts .k,.subacts .k{display:none}}
 kbd{font:600 11px var(--font);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
 .dots{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 10px}
 .dots i{width:10px;height:10px;border-radius:3px;background:var(--border)}
@@ -709,7 +710,7 @@ function renderStudy(){
       <div class="front">${esc(c.f)}</div>${S.showJa && c.j ? `<div class="jj">${esc(c.j)}</div>` : ""}
       <button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button></div>
       <div class="acts"><button class="hard" id="bHard" type="button">難しい<small class="k">A</small></button><button class="ok" id="bEasy" type="button">簡単<small class="k">Space</small></button></div>
-      <div class="subacts"><button id="bJa" type="button">訳</button><button id="bUndo" type="button">戻る</button><button id="bEx" type="button">はずす</button></div>`;
+      <div class="subacts"><button id="bJa" type="button">訳<span class="k"> J</span></button><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button></div>`;
   } else {
     const c = BY[S.cur], st = state(S.cur);
     box.className = "study";
@@ -722,7 +723,7 @@ function renderStudy(){
       <div class="front">${esc(c.f)}</div>${back}
       ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button>` : ""}</div>` +
       (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${label(okk)}後</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
-      `<div class="subacts"><button id="bUndo" type="button">戻る</button><button id="bEx" type="button">はずす</button></div>`;
+      `<div class="subacts"><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button></div>`;
   }
   renderHead();
 }
