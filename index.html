@@ -404,9 +404,9 @@ addEventListener("keydown", () => lastAct = Date.now(), true);
 const sumObj = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 const totalSec = () => Object.values(TM).reduce((a, o) => a + sumObj(o), 0);
 const todaySec = () => Object.values(TM).reduce((a, o) => a + (o[today] || 0), 0);
-const hms = n => { const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, x = n % 60; return h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); };
+const mins = n => Math.floor(n / 60).toLocaleString(); // 表示は分単位（2026-12-18 本人の依頼）。数えるのは秒のまま
 function paintTimer(){
-  const t = hms(totalSec()), d = hms(todaySec());
+  const t = mins(totalSec()), d = mins(todaySec());
   document.querySelectorAll(".tm-total").forEach(el => el.textContent = t);
   document.querySelectorAll(".tm-today").forEach(el => el.textContent = d);
 }
@@ -651,7 +651,7 @@ function weekHTML(){
   }
   const sub = best > sk ? `最長 ${best}日` : done && sk > 1 ? "いまが最長です" : "";
   const lc = learnedCount(), lt = LOG[today]?.m || 0;
-  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-streak"><div class="wk-head"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></div><div class="wk-learn"><div class="row"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span></div>${lt ? `<small>今日 +${lt}</small>` : ""}</div><div class="wk-learn wk-time"><div class="row"><b class="tm-total">${hms(totalSec())}</b></div><small>通算の勉強時間・今日 <span class="tm-today">${hms(todaySec())}</span></small></div></section>`;
+  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-streak"><div class="wk-head"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></div><div class="wk-learn"><div class="row"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span></div>${lt ? `<small>今日 +${lt}</small>` : ""}</div><div class="wk-learn wk-time"><div class="row"><b class="tm-total">${mins(totalSec())}</b><span class="u">分 勉強しました</span></div><small>今日 <span class="tm-today">${mins(todaySec())}</span>分</small></div></section>`;
 }
 function slideWeek(){
   const el = $("wkDays"); if (!el) return;
@@ -701,7 +701,7 @@ function renderStudy(){
   let total, pos;
   if (S.k === "d"){ total = S.list.length; pos = S.pos; } else { total = S.total; pos = S.done; }
   const pct = total ? Math.min(100, pos / total * 100) : 0;
-  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${hms(totalSec())}</b></span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${mins(totalSec())}</b>分</span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
   if (S.k === "d"){
     const c = dailyCard(S.cur);
     const dots = `<div class="dots">${S.list.map((_, i) => `<i class="${S.dots[i] || (i === S.pos ? "c" : "")}"></i>`).join("")}</div>`;
