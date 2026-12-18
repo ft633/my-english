@@ -54,7 +54,24 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 16px;min-height:42px;font-weight:600}
 .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.big{min-height:56px;font-size:17px;padding:10px 26px;width:100%;border-radius:14px}
-.streak{font-size:13px;color:var(--sub);margin:10px 0 0;text-align:center}
+.wk{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px 20px;margin:0 0 16px}
+.wk-num{flex:0 0 auto;min-width:150px}
+.wk-num b{font-size:44px;line-height:1;color:var(--brand);font-weight:800;letter-spacing:-.02em}
+.wk-num .u{font-size:16px;font-weight:700;color:var(--ink);margin-left:4px}
+.wk-num small{display:block;color:var(--sub);font-size:13px;margin-top:6px}
+.wk-days{flex:1 1 320px;max-width:560px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px) / 7);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+.wk-days::-webkit-scrollbar{display:none}
+.wk-d{scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 10px;border-radius:14px;color:var(--sub);font-size:12px}
+.wk-d .dt{font-size:15px;font-weight:700;color:var(--text)}
+.wk-d .ck{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:2px solid var(--border);color:#fff;font-size:15px;font-weight:800}
+.wk-d.on .ck{background:var(--brand);border-color:var(--brand)}
+.wk-d.today{background:var(--soft)}
+.wk-d.today .dt{color:var(--brand)}
+.wk-d.today:not(.on) .ck{border-style:dashed;border-color:var(--brand)}
+.wk-d.pop .ck{animation:pop .6s cubic-bezier(.2,1.6,.4,1) .5s both}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@media(max-width:640px){.wk{padding:16px 14px}.wk-days{flex-basis:100%;max-width:none}.wk-num b{font-size:38px}}
+@media(prefers-reduced-motion:reduce){.wk-d.pop .ck{animation:none}}
 
 /* 練習画面 */
 .study{max-width:860px;margin:0 auto}
@@ -567,6 +584,35 @@ function renderHead(){
   const L = logToday();
   $("hdstat").innerHTML = ORDER.map(k => `<span>${SECS[k].short} 残り <b>${remaining(k)}</b></span>`).join("") + `<span>今日 <b>${(L.an||0)+(L.ar||0)+(L.pn||0)+(L.pr||0)+(L.d||0)}</b>枚</span>`;
 }
+const dayDone = d => { const l = LOG[d]; return !!l && (l.d || 0) + (l.an || 0) + (l.ar || 0) + (l.pn || 0) + (l.pr || 0) > 0; };
+function longest(){
+  const ds = Object.keys(LOG).map(Number).filter(dayDone).sort((a, b) => a - b);
+  let best = 0, run = 0, prev = null;
+  for (const d of ds){ run = prev !== null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return best;
+}
+// 継続の見える化：28日分の日付を横に並べ、開いたら今日まで滑らせる。今日初めて答えたらチェックが飛び出す
+let wkSlid = false;
+function weekHTML(){
+  const sk = streak(), done = dayDone(today), best = Math.max(longest(), sk);
+  const pop = done && ls.get("wk-pop") !== String(today);
+  if (pop) ls.set("wk-pop", String(today));
+  const W = "日月火水木金土", days = [];
+  for (let d = today - 27; d <= today; d++){
+    const t = new Date(dayStart(d)), on = dayDone(d);
+    days.push(`<div class="wk-d${on ? " on" : ""}${d === today ? " today" : ""}${d === today && pop ? " pop" : ""}"><span>${d === today ? "今日" : W[t.getDay()]}</span><span class="dt">${t.getMonth() + 1 === new Date(dayStart(d - 1)).getMonth() + 1 ? t.getDate() : (t.getMonth() + 1) + "/" + t.getDate()}</span><span class="ck">${on ? "✓" : ""}</span></div>`);
+  }
+  const sub = done ? (sk >= best && sk > 1 ? "いまが最長です" : `最長 ${best}日`) : sk ? `今日やると ${sk + 1}日になります` : "今日の1枚目から数えます";
+  return `<section class="wk" aria-label="続けている日数"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span><small>${sub}</small></div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
+}
+function slideWeek(){
+  const el = $("wkDays"); if (!el) return;
+  const end = el.scrollWidth - el.clientWidth;
+  if (wkSlid || matchMedia("(prefers-reduced-motion: reduce)").matches){ el.scrollLeft = end; return; }
+  wkSlid = true;
+  el.scrollLeft = Math.max(0, end - el.clientWidth); // 1週間前から
+  requestAnimationFrame(() => setTimeout(() => el.scrollTo({ left: end, behavior: "smooth" }), 150));
+}
 function streak(){
   let n = 0;
   for (let d = today; ; d--){ const l = LOG[d]; if (!l || !((l.d || 0) + (l.an || 0) + (l.ar || 0) + (l.pn || 0) + (l.pr || 0) > 0)) { if (d === today) continue; break; } n++; }
@@ -579,11 +625,11 @@ function renderDash(){
     const r = remaining(k);
     return `<button class="sec${r ? "" : " done"}" type="button" data-start="${k}" ${r ? "" : "disabled"}><span class="n">${r ? i + 1 : "✓"}</span><h3>${SECS[k].name}</h3><span class="cnt"><b>${r}</b>枚<span class="dn">${doneOf[k] ? `今日 ${doneOf[k]}枚済` : ""}</span></span></button>`;
   }).join("");
-  const any = ORDER.some(k => remaining(k)), sk = streak();
-  $("dash").innerHTML = `<div class="plan">${rows}</div>` +
+  const any = ORDER.some(k => remaining(k));
+  $("dash").innerHTML = weekHTML() + `<div class="plan">${rows}</div>` +
     (any ? `<button class="btn pri big" id="goAll" type="button">今日の練習を始める</button>` : `<p class="msg" style="text-align:center">今日はすべて終わりました</p>`) +
-    (sk ? `<p class="streak">${sk}日続いています</p>` : "");
-  renderHead();
+    "";
+  renderHead(); slideWeek();
 }
 $("dash").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
