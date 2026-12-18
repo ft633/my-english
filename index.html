@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="私っぽい英語">
+<meta name="apple-mobile-web-app-title" content="My English">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<title>私っぽい英語</title>
+<title>My English Expressions</title>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#F6F9FC,#0d1726);--surface:light-dark(#FFFFFF,#152235);--border:light-dark(#E2EAF3,#26364e);
@@ -91,7 +91,7 @@ kbd{font:600 11px var(--font);border:1px solid var(--border);border-bottom-width
 .wait{text-align:center;padding:30px 10px;display:grid;gap:12px;justify-items:center}
 .wait h3{margin:0;color:var(--ink)}
 
-/* 私っぽい英語（選ぶ） */
+/* My Expressions（選ぶ） */
 .tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:0 0 8px}
 .tools label{font-size:12px;color:var(--sub)}
 select{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);min-height:34px}
@@ -152,10 +152,10 @@ select{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--b
 <body>
 <header>
   <div class="wrap hd">
-    <h1>私っぽい英語</h1>
+    <h1>My English Expressions</h1>
     <nav id="nav">
       <a href="#today">今日の練習</a>
-      <a href="#mine">私っぽい英語</a>
+      <a href="#mine">My Expressions</a>
       <a href="#cards">一覧</a>
       <a href="#prefs">設定</a>
     </nav>
@@ -335,7 +335,7 @@ function toast(t){
 /* ================= カードの集まり ================= */
 function myCards(){
   return items.filter(i => marks[i.id]?.status === "keep").sort((a, b) => a.order - b.order)
-    .map(i => ({ i: "my-" + i.id, f: i.ja, b: i.en, n: "", s: "私っぽい英語 No." + i.order }));
+    .map(i => ({ i: "my-" + i.id, f: i.ja, b: i.en, n: "", s: "My Expressions No." + i.order }));
 }
 function rebuild(){
   const mine = myCards();
@@ -370,7 +370,7 @@ function planAP(k){
     else if (s.due < end) rev.push(id);
   }
   rev.sort((x, y) => state(x).due - state(y).due);
-  if (k === "a"){ // 新しいカードは 私っぽい英語 → 基本動詞 → PhrasePocket の順
+  if (k === "a"){ // 新しいカードは My Expressions → 基本動詞 → PhrasePocket の順
     const rank = id => id.startsWith("my-") ? 0 : id.startsWith("bv-") ? 1 : 2;
     nw.sort((x, y) => rank(x) - rank(y));
   }
@@ -605,7 +605,7 @@ $("study").addEventListener("click", e => {
   if (t.closest("#card")){ if (S.k === "d") answer(true); else reveal(); }
 });
 
-/* ================= 画面：私っぽい英語（選ぶ） ================= */
+/* ================= 画面：My Expressions（選ぶ） ================= */
 let theme = "all", cur = null;
 const KIND = { base: "言ったことを整えた", ext: "広げた" };
 function fillRounds(){

@@ -1,4 +1,4 @@
-# 私っぽい英語
+# My English Expressions
 
 個人用の英語練習アプリ（Anki 式の単語カード）。GitHub Pages で動き、カードと学習記録は利用者本人の secret gist に保存する。
 
