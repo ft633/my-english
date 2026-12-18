@@ -63,6 +63,9 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .wk-head small{margin-left:auto}
 .wk-learn{flex:0 0 auto;min-width:150px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding-left:24px;border-left:1px solid var(--border)}
 .wk-learn .row{display:flex;align-items:baseline;gap:4px}
+.wk-time b{font-variant-numeric:tabular-nums;font-size:30px}
+.tm{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm b{font-weight:700}
 .wk-days{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px) / 7);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
 .wk-days::-webkit-scrollbar{display:none}
 .wk-d{scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 10px;border-radius:14px;color:var(--sub);font-size:12px}
@@ -254,6 +257,10 @@ const SECS = {
 const DEF = { aNew: 5, aRev: 20, pNew: 15, pRev: 45, dCount: 60, rate: 1, voice: "", autoA: true, autoP: true, autoD: false };
 
 let conf = { ...DEF }, items = [], marks = {}, SRS = {}, LOG = {}, today = dayNum();
+// 勉強時間：端末ごと・日ごとの秒数（TM[端末][日] = 秒）。端末ごとに分けるので、2台で同じ日に使っても足し合わせられる
+let TM = {};
+let DEV = null;
+const devId = () => DEV || (DEV = ls.get("dev-id") || (() => { const v = Math.random().toString(36).slice(2, 10); ls.set("dev-id", v); return v; })());
 
 /* ================= GitHub の secret gist に保存する ================= */
 // カード用の gist（中身はほぼ変わらない）と、記録用の gist（答えるたびに書く）を分けている
@@ -289,6 +296,7 @@ function mergeState(r){
   for (const d in r.log || {}){ const a = r.log[d], b = LOG[d]; if (!b || (a.at || 0) > (b.at || 0)){ LOG[d] = a; ch = true; } }
   if (r.conf && (r.conf.at || 0) > (conf.at || 0)){ conf = { ...DEF, ...r.conf }; ch = true; }
   for (const id in r.marks || {}){ const a = r.marks[id], b = marks[id]; if (!b || (a.at || 0) > (b.at || 0)){ marks[id] = a; ch = true; } }
+  for (const dv in r.tm || {}) for (const d in r.tm[dv]){ const a = r.tm[dv][d]; TM[dv] = TM[dv] || {}; if ((TM[dv][d] || 0) < a){ TM[dv][d] = a; ch = true; } }
   return ch;
 }
 let dirty = false, saving = false, saveT = null;
@@ -298,7 +306,7 @@ async function flush(){
   if (!dirty || saving || !STATE_ID) return;
   saving = true; dirty = false; setSync("保存中…");
   try {
-    await gh("/gists/" + STATE_ID, { method: "PATCH", body: JSON.stringify({ files: { "state.json": { content: JSON.stringify({ v: 1, srs: SRS, log: LOG, conf, marks }) } } }) });
+    await gh("/gists/" + STATE_ID, { method: "PATCH", body: JSON.stringify({ files: { "state.json": { content: JSON.stringify({ v: 1, srs: SRS, log: LOG, conf, marks, tm: TM }) } } }) });
     setSync("保存済み");
   } catch (e) { dirty = true; setSync("未保存（通信を確認）", true); }
   saving = false;
@@ -386,6 +394,27 @@ const isNew = s => !s || !s.q || s.q === "new";
 function logToday(){ return LOG[today] || (LOG[today] = { an: 0, ar: 0, pn: 0, pr: 0, d: 0, dn: 0 }); }
 
 function saveState(id, s){ s.last = Date.now(); SRS[id] = s; markDirty(); }
+/* ================= 勉強時間 ================= */
+// 練習の画面を開いていて、画面が見えていて、最後の操作から2分以内の間だけ1秒ずつ数える
+const IDLE = 120000;
+let lastAct = 0, tick = 0;
+addEventListener("pointerdown", () => lastAct = Date.now(), true);
+addEventListener("keydown", () => lastAct = Date.now(), true);
+const sumObj = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+const totalSec = () => Object.values(TM).reduce((a, o) => a + sumObj(o), 0);
+const todaySec = () => Object.values(TM).reduce((a, o) => a + (o[today] || 0), 0);
+const hms = n => { const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, x = n % 60; return h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); };
+function paintTimer(){
+  const t = hms(totalSec()), d = hms(todaySec());
+  document.querySelectorAll(".tm-total").forEach(el => el.textContent = t);
+  document.querySelectorAll(".tm-today").forEach(el => el.textContent = d);
+}
+setInterval(() => {
+  if (!ready || !session || document.visibilityState !== "visible" || Date.now() - lastAct > IDLE) return;
+  const mine = TM[devId()] = TM[devId()] || {}; mine[today] = (mine[today] || 0) + 1;
+  paintTimer();
+  if (++tick % 30 === 0) markDirty();
+}, 1000);
 function saveLog(){ logToday().at = Date.now(); markDirty(); }
 function saveConf(){ conf.at = Date.now(); markDirty(); }
 function toast(t){
@@ -506,10 +535,11 @@ function startSession(k, chain){
   stopAudio();
   if (k === "d") session = { k, chain, list: planD(), pos: 0, dots: [], revealed: false, showJa: false };
   else { const p = planAP(k); session = { k, chain, learn: p.learn, rev: p.rev, nw: p.nw, total: p.learn.length + p.rev.length + p.nw.length, done: 0, cur: null, revealed: false }; }
-  $("dash").hidden = true; $("study").hidden = false;
+  $("dash").hidden = true; $("study").hidden = false; lastAct = Date.now();
   nextCard();
 }
 function endSession(){
+  if (session) markDirty();
   session = null; $("study").hidden = true; $("dash").hidden = false; renderDash();
 }
 function nextCard(){
@@ -619,7 +649,7 @@ function weekHTML(){
   }
   const sub = best > sk ? `最長 ${best}日` : done && sk > 1 ? "いまが最長です" : "";
   const lc = learnedCount(), lt = LOG[today]?.m || 0;
-  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-streak"><div class="wk-head"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></div><div class="wk-learn"><div class="row"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span></div>${lt ? `<small>今日 +${lt}</small>` : ""}</div></section>`;
+  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-streak"><div class="wk-head"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></div><div class="wk-learn"><div class="row"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span></div>${lt ? `<small>今日 +${lt}</small>` : ""}</div><div class="wk-learn wk-time"><div class="row"><b class="tm-total">${hms(totalSec())}</b></div><small>通算の勉強時間・今日 <span class="tm-today">${hms(todaySec())}</span></small></div></section>`;
 }
 function slideWeek(){
   const el = $("wkDays"); if (!el) return;
@@ -669,7 +699,7 @@ function renderStudy(){
   let total, pos;
   if (S.k === "d"){ total = S.list.length; pos = S.pos; } else { total = S.total; pos = S.done; }
   const pct = total ? Math.min(100, pos / total * 100) : 0;
-  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${hms(totalSec())}</b></span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
   if (S.k === "d"){
     const c = dailyCard(S.cur);
     const dots = `<div class="dots">${S.list.map((_, i) => `<i class="${S.dots[i] || (i === S.pos ? "c" : "")}"></i>`).join("")}</div>`;
