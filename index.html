@@ -509,7 +509,8 @@ function nextAP(s, ok, previewOnly){
   } else {
     if (!ok){ s.lapses = (s.lapses || 0) + 1; s.e = Math.max(1.3, (s.e || 2.5) - .2); s.q = "relearn"; s.ivl = 1; s.due = now + RELEARN * 60000; }
     else {
-      const late = Math.max(0, (now - (s.due || now)) / DAY), ivl = s.ivl || 1;
+      // 遅れて答えたときのおまけは、遅れを前の間隔の日数までしか数えない（Anki そのままだと、1日の間隔で87日遅れたカードが約101日後になる）
+      const ivl = s.ivl || 1, late = Math.min(ivl, Math.max(0, (now - (s.due || now)) / DAY));
       let n = Math.max(ivl + 1, Math.round((ivl + late / 2) * (s.e || 2.5)));
       if (!previewOnly) n = fuzz(n);
       s.ivl = Math.min(36500, n); s.due = dayStart(dayNum(now) + s.ivl); s.reps = (s.reps || 0) + 1;
@@ -722,7 +723,7 @@ function renderStudy(){
       <div class="lab"><span>${esc(S.k === "a" ? c.s : c.d)}</span>${isNew(st) ? "<span>新しい</span>" : st.q === "rev" ? "" : "<span>学習中</span>"}</div>
       <div class="front">${esc(c.f)}</div>${back}
       ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button>` : ""}</div>` +
-      (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${label(okk)}後</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
+      (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${S.k === "a" && okk.q === "rev" && okk.ivl > LEARNED_DAYS ? "毎日見る英語へ" : label(okk) + "後"}</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
       `<div class="subacts"><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button></div>`;
   }
   renderHead();
