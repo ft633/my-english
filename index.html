@@ -437,7 +437,7 @@ function planAP(k){
   if (k === "a"){ // 新しいカードは My Expressions → 基本動詞 → PhrasePocket の順
     const rank = id => id.startsWith("my-") ? 0 : id.startsWith("bv-") ? 1 : 2;
     nw.sort((x, y) => rank(x) - rank(y));
-  }
+  } else nw.sort((x, y) => (BY[y].add ? 1 : 0) - (BY[x].add ? 1 : 0)); // 本人が「追加して」と言ったカードを先に
   return { learn, rev: rev.slice(0, revCap), nw: nw.slice(0, newCap), revAll: rev.length };
 }
 function planD(){
