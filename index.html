@@ -341,7 +341,9 @@ function audioUrl(txt){
   if (audioMemo.has(txt)) return audioMemo.get(txt);
   const p = (async () => {
     const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(AUDIO.salt + "|" + txt));
-    const url = AUDIO.base + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20) + ".mp3";
+    const key = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20);
+    // 最初の gist が容量の上限に達したので、あとから足した音声は audio.json の extra（キー → 置き場所）で別の gist を指す
+    const url = (AUDIO.extra?.[key] || AUDIO.base) + key + ".mp3";
     let cache = null; try { cache = await caches.open("my-english-audio-v1"); } catch (e) {}
     let r = cache && await cache.match(url);
     if (!r){ r = await fetch(url); if (!r.ok) return null; if (cache) cache.put(url, r.clone()).catch(() => {}); }
@@ -393,8 +395,10 @@ function toast(t){
 }
 
 /* ================= カードの集まり ================= */
+// 残すかどうか：本人が押した印があればそれ、なければ文の keep（本人が「追加して」と言った文は最初から残す）
+const isKeep = id => { const m = marks[id]; if (m && "status" in m) return m.status === "keep"; return !!items.find(i => i.id === id)?.keep; };
 function myCards(){
-  return items.filter(i => marks[i.id]?.status === "keep").sort((a, b) => a.order - b.order)
+  return items.filter(i => isKeep(i.id)).sort((a, b) => a.order - b.order)
     .map(i => ({ i: "my-" + i.id, f: i.ja, b: i.en, n: "", s: "My Expressions No." + i.order }));
 }
 function rebuild(){
@@ -711,7 +715,7 @@ $("study").addEventListener("click", e => {
 
 /* ================= 画面：My Expressions（選ぶ） ================= */
 let theme = "all", cur = null;
-const KIND = { base: "言ったことを整えた", ext: "広げた" };
+const KIND = { base: "言ったことを整えた", ext: "広げた", add: "自分で追加" };
 function fillRounds(){
   const sel = $("f-round"), v = sel.value, r = [...new Set(items.map(i => i.round))].sort((a, b) => a - b);
   sel.innerHTML = '<option value="all">すべての回</option>' + r.map(n => `<option value="${n}">第${n}回</option>`).join("");
@@ -724,10 +728,10 @@ function chips(){
 }
 function mineVisible(){
   const r = $("f-round").value, s = $("f-status").value;
-  return items.filter(i => (r === "all" || String(i.round) === r) && (theme === "all" || i.theme === theme) && (s === "all" || (marks[i.id]?.status === "keep" ? "keep" : "none") === s)).sort((a, b) => a.order - b.order);
+  return items.filter(i => (r === "all" || String(i.round) === r) && (theme === "all" || i.theme === theme) && (s === "all" || (isKeep(i.id) ? "keep" : "none") === s)).sort((a, b) => a.order - b.order);
 }
 function mcHTML(i){
-  const m = marks[i.id] || {}, k = m.status === "keep";
+  const m = marks[i.id] || {}, k = isKeep(i.id);
   return `<article class="mc${k ? " keep" : ""}${i.id === cur ? " cur" : ""}" data-id="${esc(i.id)}">
     <div class="meta"><b class="no">No.${esc(i.order)}</b><span class="tag">${esc(i.theme)}</span><span class="tag${i.kind === "ext" ? " ext" : ""}">${esc(KIND[i.kind] || i.kind)}</span><span>第${esc(i.round)}回</span></div>
     <p class="men">${esc(i.en)}</p><p class="mja">${esc(i.ja)}</p><p class="msrc">${esc(i.src)}</p>
@@ -739,7 +743,7 @@ function renderMine(){
 }
 function patchMine(id){
   const el = document.querySelector(`.mc[data-id="${CSS.escape(id)}"]`); if (!el) return;
-  const m = marks[id] || {}, k = m.status === "keep";
+  const m = marks[id] || {}, k = isKeep(id);
   el.className = "mc" + (k ? " keep" : "") + (id === cur ? " cur" : "");
   const b = el.querySelector(".row button"); b.setAttribute("aria-pressed", String(k)); b.textContent = (k ? "✓ " : "") + "残す";
   const memo = el.querySelector(".memo"); if (memo && document.activeElement !== memo) memo.value = m.memo || "";
@@ -756,7 +760,7 @@ function setCur(id, scroll){
 $("mlist").addEventListener("click", e => {
   const card = e.target.closest(".mc"); if (!card) return;
   setCur(card.dataset.id, false);
-  if (e.target.closest(".row button")) saveMark(card.dataset.id, { status: marks[card.dataset.id]?.status === "keep" ? null : "keep" });
+  if (e.target.closest(".row button")) saveMark(card.dataset.id, { status: isKeep(card.dataset.id) ? null : "keep" });
 });
 $("mlist").addEventListener("change", e => { if (e.target.classList.contains("memo")) saveMark(e.target.closest(".mc").dataset.id, { memo: e.target.value }); });
 $("chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; theme = c.dataset.t; chips(); renderMine(); });
@@ -859,7 +863,7 @@ addEventListener("keydown", e => {
       const d = step === "c" ? cols : step === "-c" ? -cols : step;
       setCur(ids[i < 0 ? 0 : Math.min(Math.max(i + d, 0), ids.length - 1)], true); return;
     }
-    if (e.key === " "){ e.preventDefault(); if (e.repeat) return; if (i < 0) return setCur(ids[0], true); saveMark(cur, { status: marks[cur]?.status === "keep" ? null : "keep" }); }
+    if (e.key === " "){ e.preventDefault(); if (e.repeat) return; if (i < 0) return setCur(ids[0], true); saveMark(cur, { status: isKeep(cur) ? null : "keep" }); }
   }
 });
 
