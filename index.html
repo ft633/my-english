@@ -678,7 +678,7 @@ function renderStudy(){
       <div class="lab"><span>${esc(c.s || "")}</span>${state(S.cur)?.r === "hard" ? "<span>前回：難しい</span>" : ""}</div>
       <div class="front">${esc(c.f)}</div>${S.showJa && c.j ? `<div class="jj">${esc(c.j)}</div>` : ""}
       <button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button></div>
-      <div class="acts"><button class="hard" id="bHard" type="button">難しい<small class="k">1</small></button><button class="ok" id="bEasy" type="button">簡単<small class="k">Space</small></button></div>
+      <div class="acts"><button class="hard" id="bHard" type="button">難しい<small class="k">A</small></button><button class="ok" id="bEasy" type="button">簡単<small class="k">Space</small></button></div>
       <div class="subacts"><button id="bJa" type="button">訳</button><button id="bUndo" type="button">戻る</button><button id="bEx" type="button">はずす</button></div>`;
   } else {
     const c = BY[S.cur], st = state(S.cur);
@@ -691,7 +691,7 @@ function renderStudy(){
       <div class="lab"><span>${esc(S.k === "a" ? c.s : c.d)}</span>${isNew(st) ? "<span>新しい</span>" : st.q === "rev" ? "" : "<span>学習中</span>"}</div>
       <div class="front">${esc(c.f)}</div>${back}
       ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button>` : ""}</div>` +
-      (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">1 ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${label(okk)}後</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
+      (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${label(okk)}後</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
       `<div class="subacts"><button id="bUndo" type="button">戻る</button><button id="bEx" type="button">はずす</button></div>`;
   }
   renderHead();
@@ -843,14 +843,14 @@ addEventListener("keydown", e => {
     if (k === "s" || k === "S") return speakCur();
     if (!S.cur) return;
     if (S.k === "d"){
-      if (k === " " || k === "2" || k === "ArrowRight"){ e.preventDefault(); return answer(true); }
-      if (k === "1" || k === "h" || k === "H"){ e.preventDefault(); return answer(false); }
+      if (k === " " || k === "ArrowRight"){ e.preventDefault(); return answer(true); }
+      if (k === "a" || k === "A"){ e.preventDefault(); return answer(false); }
       if (k === "j" || k === "J"){ S.showJa = !S.showJa; return renderStudy(); }
       return;
     }
     if (!S.revealed){ if (k === " " || k === "Enter"){ e.preventDefault(); reveal(); } return; }
-    if (k === "1"){ e.preventDefault(); return answer(false); }
-    if (k === "2" || k === " " || k === "Enter"){ e.preventDefault(); return answer(true); }
+    if (k === "a" || k === "A"){ e.preventDefault(); return answer(false); }
+    if (k === " " || k === "Enter"){ e.preventDefault(); return answer(true); }
     return;
   }
   if (v === "#mine"){
