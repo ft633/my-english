@@ -56,6 +56,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .btn.big{min-height:56px;font-size:17px;padding:10px 26px;width:100%;border-radius:14px}
 .wk{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px 20px;margin:0 0 16px}
 .wk-num{flex:0 0 auto;min-width:150px}
+.wk-num + .wk-num{padding-left:24px;border-left:1px solid var(--border)}
 .wk-num b{font-size:44px;line-height:1;color:var(--brand);font-weight:800;letter-spacing:-.02em}
 .wk-num .u{font-size:16px;font-weight:700;color:var(--ink);margin-left:4px}
 .wk-num small{display:block;color:var(--sub);font-size:13px;margin-top:6px}
@@ -70,7 +71,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .wk-d.today:not(.on) .ck{border-style:dashed;border-color:var(--brand)}
 .wk-d.pop .ck{animation:pop .6s cubic-bezier(.2,1.6,.4,1) .5s both}
 @keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
-@media(max-width:640px){.wk{padding:16px 14px}.wk-days{flex-basis:100%;max-width:none}.wk-num b{font-size:38px}}
+@media(max-width:640px){.wk{padding:16px 14px}.wk-num{min-width:0;flex:1 1 0}.wk-num + .wk-num{padding-left:16px}.wk-days{flex-basis:100%;max-width:none}.wk-num b{font-size:38px}}
 @media(prefers-reduced-motion:reduce){.wk-d.pop .ck{animation:none}}
 
 /* 練習画面 */
@@ -531,8 +532,11 @@ async function answer(ok){
   const s = nextAP(before, ok);
   if (isNew(before)) logToday()[S.k + "n"]++;
   else if (before.q === "rev") logToday()[S.k + "r"]++;
-  // 意識して覚える英語で次が30日を超えたら、毎日見る英語へ移す
-  if (S.k === "a" && s.q === "rev" && s.ivl > 30){ s.mv = today; s.r = "easy"; s.g = 7; s.dd = today + 7; toast("30日を超えたので「毎日見る英語」に移しました"); }
+  // 次が30日を超えたら「覚えた表現」に数える（一度入ったら減らさない）。意識して覚える英語は毎日見る英語へ移す
+  const learnedNow = s.q === "rev" && s.ivl > LEARNED_DAYS && !s.m;
+  if (learnedNow){ s.m = today; logToday().m = (logToday().m || 0) + 1; }
+  if (S.k === "a" && s.q === "rev" && s.ivl > LEARNED_DAYS){ s.mv = today; s.r = "easy"; s.g = 7; s.dd = today + 7; }
+  if (learnedNow) setTimeout(() => toast(`覚えた表現に入りました（計 ${learnedCount()}）` + (S.k === "a" ? "。毎日見る英語に移します" : "")), 0);
   S.learn = S.learn.filter(x => x !== id);
   const stillLearning = s.q === "learn" || s.q === "relearn";
   if (stillLearning) S.learn.push(id); else S.done++;
@@ -584,6 +588,10 @@ function renderHead(){
   const L = logToday();
   $("hdstat").innerHTML = ORDER.map(k => `<span>${SECS[k].short} 残り <b>${remaining(k)}</b></span>`).join("") + `<span>今日 <b>${(L.an||0)+(L.ar||0)+(L.pn||0)+(L.pr||0)+(L.d||0)}</b>枚</span>`;
 }
+// 覚えた表現：意識して覚える英語と、これまで出てきた英語で、次の出題が30日より先になったもの
+const LEARNED_DAYS = 30;
+const isLearned = id => { const c = BY[id], s = SRS[id] && !SRS[id].del ? SRS[id] : SEED[id]; return !!c && ((c.k === "d" && c.s === "PhrasePocket") || ((c.k === "a" || c.k === "p") && !!s && (!!s.m || !!s.mv || (s.q === "rev" && s.ivl > LEARNED_DAYS)))); };
+function learnedCount(){ let n = 0; for (const id in BY) if (isLearned(id)) n++; return n; }
 const dayDone = d => { const l = LOG[d]; return !!l && (l.d || 0) + (l.an || 0) + (l.ar || 0) + (l.pn || 0) + (l.pr || 0) > 0; };
 function longest(){
   const ds = Object.keys(LOG).map(Number).filter(dayDone).sort((a, b) => a - b);
@@ -602,8 +610,9 @@ function weekHTML(){
     const t = new Date(dayStart(d)), on = dayDone(d);
     days.push(`<div class="wk-d${on ? " on" : ""}${d === today ? " today" : ""}${d === today && pop ? " pop" : ""}"><span>${d === today ? "今日" : W[t.getDay()]}</span><span class="dt">${t.getMonth() + 1 === new Date(dayStart(d - 1)).getMonth() + 1 ? t.getDate() : (t.getMonth() + 1) + "/" + t.getDate()}</span><span class="ck">${on ? "✓" : ""}</span></div>`);
   }
-  const sub = done ? (sk >= best && sk > 1 ? "いまが最長です" : `最長 ${best}日`) : best > sk ? `最長 ${best}日` : "";
-  return `<section class="wk" aria-label="続けている日数"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
+  const sub = best > sk ? `最長 ${best}日` : done && sk > 1 ? "いまが最長です" : "";
+  const lc = learnedCount(), lt = LOG[today]?.m || 0;
+  return `<section class="wk" aria-label="続けている日数と覚えた表現"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-num"><b>${lc.toLocaleString()}</b><span class="u">覚えた表現</span><small>${lt ? `今日 +${lt}` : "30日以上先まで出ないもの"}</small></div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
 }
 function slideWeek(){
   const el = $("wkDays"); if (!el) return;
