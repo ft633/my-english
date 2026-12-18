@@ -602,8 +602,8 @@ function weekHTML(){
     const t = new Date(dayStart(d)), on = dayDone(d);
     days.push(`<div class="wk-d${on ? " on" : ""}${d === today ? " today" : ""}${d === today && pop ? " pop" : ""}"><span>${d === today ? "今日" : W[t.getDay()]}</span><span class="dt">${t.getMonth() + 1 === new Date(dayStart(d - 1)).getMonth() + 1 ? t.getDate() : (t.getMonth() + 1) + "/" + t.getDate()}</span><span class="ck">${on ? "✓" : ""}</span></div>`);
   }
-  const sub = done ? (sk >= best && sk > 1 ? "いまが最長です" : `最長 ${best}日`) : sk ? `今日やると ${sk + 1}日になります` : "今日の1枚目から数えます";
-  return `<section class="wk" aria-label="続けている日数"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span><small>${sub}</small></div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
+  const sub = done ? (sk >= best && sk > 1 ? "いまが最長です" : `最長 ${best}日`) : best > sk ? `最長 ${best}日` : "";
+  return `<section class="wk" aria-label="続けている日数"><div class="wk-num"><b>${sk}</b><span class="u">日 続いています</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="wk-days" id="wkDays">${days.join("")}</div></section>`;
 }
 function slideWeek(){
   const el = $("wkDays"); if (!el) return;
