@@ -123,7 +123,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .subacts button{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--sub)}
 .acts .k{opacity:.7}
 .subacts .k{opacity:.55;font-size:.9em}
-@media(hover:none){.acts .k,.subacts .k{display:none}}
+@media(hover:none){.acts .k,.subacts .k,.listen .hintline .k{display:none}}
 kbd{font:600 11px var(--font);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
 .dots{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 10px}
 .dots i{width:10px;height:10px;border-radius:3px;background:var(--border)}
@@ -132,6 +132,26 @@ kbd{font:600 11px var(--font);border:1px solid var(--border);border-bottom-width
 .daily .card>.lab{position:absolute;top:16px;left:22px}
 .daily .front{font-size:clamp(22px,4.6vw,32px);color:var(--ink)}
 .daily .jj{font-size:15px;color:var(--sub)}
+/* 音声で復習 */
+.lsgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:10px;border-radius:14px;font-size:16px}
+.lsgo small{font-weight:500;color:var(--sub)}
+.lsopt{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:40px;font-weight:600;font-size:14px;color:var(--sub)}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+.seg button:disabled{opacity:.4;cursor:default}
+.lsloop{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);min-height:40px}
+.listen .card{cursor:default;gap:8px}
+.listen .ln{font-size:16px;line-height:1.5;color:var(--sub);border-radius:8px;padding:2px 6px;margin:0 -6px;transition:background .2s}
+.listen .ln.en{color:var(--text)}
+.listen .ln.ja{font-size:15px}
+.listen .ln.front{font-size:clamp(21px,4.2vw,28px);font-weight:700;color:var(--ink)}
+.listen .ln.now{background:var(--soft);color:var(--brand-dark)}
+.lsctl{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin-top:12px}
+.lsctl button{min-height:56px;border-radius:12px;font-weight:700;font-size:16px;border:1px solid var(--border);background:var(--surface)}
+.lsctl .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.listen .hintline{margin-top:10px}
 .wait{text-align:center;padding:30px 10px;display:grid;gap:12px;justify-items:center}
 .wait h3{margin:0;color:var(--ink)}
 
@@ -232,6 +252,7 @@ select{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--b
   <section id="v-today" hidden>
     <div class="today" id="dash"></div>
     <div class="study" id="study" hidden></div>
+    <div class="study listen" id="listen" hidden></div>
   </section>
 
   <section id="v-mine" hidden>
@@ -363,8 +384,8 @@ let ACT = [], PAS = [], DLY = [], SEED = {}, BY = {};
 let session = null, undoStack = [];
 
 /* ================= 音声 ================= */
-let voices = [];
-const loadVoices = () => { try { voices = (speechSynthesis.getVoices() || []).filter(v => /^en(-|_)/i.test(v.lang)); } catch (e) {} };
+let voices = [], jaVoices = [];
+const loadVoices = () => { try { const all = speechSynthesis.getVoices() || []; voices = all.filter(v => /^en(-|_)/i.test(v.lang)); jaVoices = all.filter(v => /^ja(-|_)/i.test(v.lang)); } catch (e) {} };
 try { loadVoices(); speechSynthesis.onvoiceschanged = () => { loadVoices(); if (location.hash === "#prefs") renderPrefs(); }; } catch (e) {}
 // 録音した音声（gist の mp3）を優先し、ないときだけ端末の読み上げを使う
 // ファイル名は「salt|文」の SHA-1 の先頭20桁。作る側は my-voice/build/audio_texts.js と同じ規則
@@ -394,7 +415,7 @@ function audioUrl(txt){
   p.then(u => { if (!u) audioMemo.delete(txt); });
   return p;
 }
-function stopAudio(){ playSeq++; try { AUD.pause(); } catch (e) {} try { window.speechSynthesis?.cancel(); } catch (e) {} }
+function stopAudio(){ playSeq++; AUD.onended = AUD.onerror = null; try { AUD.pause(); } catch (e) {} try { window.speechSynthesis?.cancel(); } catch (e) {} }
 async function speakText(t){
   const txt = cleanTxt(t); if (!txt) return;
   stopAudio(); const my = playSeq;
@@ -417,7 +438,9 @@ function ttsSpeak(txt){
     s.speak(u);
   } catch (e) {}
 }
-const isEnLine = l => /[A-Za-z]{3}/.test(l) && !/[぀-ヿ一-鿿]/.test(l);
+// 出どころの行（Hulu、EnglishPlayer、mp3 のファイル名、URL など）は例文として扱わない
+const SRC_LINE = /^(Hulu|YouTube|EnglishPlayer|LLS\s)|\.(mp3|m4a|wav|mp4)$|^https?:\/\//i;
+const isEnLine = l => /[A-Za-z]{3}/.test(l) && !/[぀-ヿ一-鿿]/.test(l) && !SRC_LINE.test(l);
 // 裏面から例文を探す。「例文訳」の直前の英語の行を優先し、なければ最初の英語の行
 const firstEnglishLine = t => { const ls = String(t).split("\n").map(s => s.trim()); const i = ls.findIndex(l => /^例文訳/.test(l)); if (i > 0 && isEnLine(ls[i - 1])) return ls[i - 1]; return ls.find(isEnLine) || ""; };
 
@@ -443,7 +466,9 @@ function paintTimer(){
   document.querySelectorAll(".tm-today").forEach(el => el.textContent = d);
 }
 setInterval(() => {
-  if (!ready || !session || document.visibilityState !== "visible" || Date.now() - lastAct > IDLE) return;
+  // 音声で復習を流している間も勉強時間に数える（画面を触らなくても）
+  const listening = LS?.playing;
+  if (!ready || !(session || listening) || document.visibilityState !== "visible" || (!listening && Date.now() - lastAct > IDLE)) return;
   const mine = TM[devId()] = TM[devId()] || {}; mine[today] = (mine[today] || 0) + 1;
   paintTimer();
   if (++tick % 30 === 0) markDirty();
@@ -711,7 +736,7 @@ function streak(){
   return n;
 }
 function renderDash(){
-  if (session) return;
+  if (session || LS) return;
   const L = logToday(), doneOf = { a: (L.an || 0) + (L.ar || 0), p: (L.pn || 0) + (L.pr || 0), d: L.d || 0 };
   const rows = ORDER.map((k, i) => {
     const r = remaining(k), dn = `<span class="dn">${doneOf[k] ? `今日 ${doneOf[k]}枚済` : ""}</span>`;
@@ -719,14 +744,17 @@ function renderDash(){
     return `<button class="sec" type="button" data-start="${k}"><span class="n">${i + 1}</span><h3>${SECS[k].name}</h3><span class="cnt"><b>${r}</b>枚${dn}</span></button>`;
   }).join("");
   const any = ORDER.some(k => remaining(k));
+  // 音声で復習：今日答えたカードがあれば今日の分、なければ昨日の分
+  const nT = studiedOn(today).length, nY = nT ? 0 : studiedOn(today - 1).length;
   $("dash").innerHTML = weekHTML() + `<div class="plan">${rows}</div>` +
     (any ? `<button class="btn pri big" id="goAll" type="button">今日の練習を始める</button>` : `<p class="msg" style="text-align:center">今日はすべて終わりました</p>`) +
-    "";
+    (nT || nY ? `<button class="btn lsgo${any ? "" : " pri"}" id="goListen" type="button" data-back="${nT ? 0 : 1}">🎧 音声で復習<small>${nT ? `今日の ${nT}枚` : `昨日の ${nY}枚`}</small></button>` : "");
   renderHead(); slideWeek();
 }
 $("dash").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   if (b.id === "goAll"){ const k = ORDER.find(k => remaining(k)); if (k) startSession(k, true); }
+  else if (b.id === "goListen") openListen(+b.dataset.back);
   else if (b.dataset.more){ addMore(b.dataset.more); startSession(b.dataset.more, false); }
   else if (b.dataset.start) startSession(b.dataset.start, false);
 });
@@ -791,6 +819,157 @@ $("study").addEventListener("click", e => {
   if (id === "bEx") return exclude();
   if (t.closest("#card")){ if (S.k === "d") answer(true); else reveal(); }
 });
+
+/* ================= 画面：音声で復習（2026-12-21 本人の依頼） ================= */
+// その日に答えたカードを、答えた順に音声で流す。「英語だけ」と「英語と日本語」を選べる
+// 英語は録音（なければ端末の読み上げ）、日本語は端末の読み上げ
+let LS = null;   // { back, ids, pos, step, playing, seq }
+let WL = null;   // 画面を消さないための wake lock
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function studiedOn(d){
+  const a = dayStart(d), b = dayStart(d + 1);
+  return Object.keys(SRS).filter(id => { const s = SRS[id]; return BY[id] && s && !s.del && !s.x && s.last >= a && s.last < b; })
+    .sort((x, y) => SRS[x].last - SRS[y].last);
+}
+// これまで出てきた英語の裏から、日本語の意味・例文・例文訳を取り出す（デッキごとに書き方が違う）
+const LABEL = /^(例文|分類|頻出度|場面|ニュアンス|出典|代表例|講義|ケース|文脈)/;
+function pasParts(c){
+  const ls = String(c.b || "").split("\n").map(s => s.trim()).filter(Boolean);
+  const ex = firstEnglishLine(c.b) || (ls.find(l => /^例文[:：]/.test(l)) || "").replace(/^例文[:：]\s*/, "");
+  const exJa = (ls.find(l => /^例文訳/.test(l)) || "").replace(/^例文訳[:：]?\s*/, "");
+  const m = ls.find(l => /^(意味|訳)[\s　:：]/.test(l));
+  const mean = m ? m.replace(/^(意味|訳)[\s　:：]+/, "") : (ls.find(l => /[぀-ヿ一-鿿]/.test(l) && !LABEL.test(l)) || "");
+  return { ex, exJa, mean };
+}
+// 1枚で流すもの。英語だけ：表現（と例文）。英語と日本語：表現 → 意味 → 例文 → 例文訳
+function listenSteps(id, ja){
+  const c = BY[id]; if (!c) return [];
+  const st = [];
+  const en = t => { t = String(t || "").trim(); if (t && /[A-Za-z]/.test(t)) st.push({ t, ja: false }); };
+  const jp = t => { t = String(t || "").trim(); if (ja && t) st.push({ t, ja: true }); };
+  if (c.k === "a"){ en(c.b); jp(c.f); }
+  else if (c.k === "d"){ en(c.f); jp(c.j); }
+  else { const p = pasParts(c); en(c.f); jp(p.mean); if (p.ex && cleanTxt(p.ex) !== cleanTxt(c.f)){ en(p.ex); jp(p.exJa); } }
+  return st;
+}
+const lsJa = () => conf.lm === "ej";
+function lsSay(txt, ja, done){
+  try {
+    const s = window.speechSynthesis; if (!s || !txt) return done();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = ja ? "ja-JP" : "en-US";
+    const v = ja ? (jaVoices.find(v => /Kyoko|O-ren|Nanami|Google/i.test(v.name)) || jaVoices[0])
+      : (voices.find(v => v.name === conf.voice) || voices.find(v => /en-US/i.test(v.lang) && /Samantha|Google US|Aria|Jenny|Ava/i.test(v.name)) || voices.find(v => /en-US/i.test(v.lang)));
+    if (v) u.voice = v;
+    u.rate = ja ? 1.05 : (+conf.rate || 1);
+    u.onend = u.onerror = done;
+    s.speak(u);
+  } catch (e) { done(); }
+}
+// 1つ流して、終わったら戻る。iPhone では読み上げの終わりの知らせが来ないことがあるので、長さから上限を決めておく
+function playOne(s, my){
+  return new Promise(async res => {
+    let fin = false, guard = null;
+    const done = () => { if (fin) return; fin = true; clearTimeout(guard); res(); };
+    if (!s.ja){
+      const txt = cleanTxt(s.t), url = await audioUrl(txt);
+      if (!LS || my !== LS.seq) return done();
+      if (url){
+        try { AUD.onended = AUD.onerror = done; AUD.src = url; AUD.playbackRate = +conf.rate || 1; AUD.preservesPitch = true; AUD.webkitPreservesPitch = true; await AUD.play(); guard = setTimeout(done, 60000); return; }
+        catch (e) { if (!LS || my !== LS.seq) return done(); }
+      }
+      guard = setTimeout(done, 3000 + txt.length * 120);
+      return lsSay(txt, false, done);
+    }
+    guard = setTimeout(done, 3000 + s.t.length * 300);
+    lsSay(s.t, true, done);
+  });
+}
+async function wake(on){
+  try {
+    if (on && !WL && navigator.wakeLock){ WL = await navigator.wakeLock.request("screen"); WL.addEventListener("release", () => { WL = null; }); }
+    else if (!on && WL){ const w = WL; WL = null; await w.release(); }
+  } catch (e) {}
+}
+addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && LS?.playing) wake(true); });
+async function lsRun(){
+  if (!LS || !LS.ids.length) return;
+  if (LS.pos >= LS.ids.length){ LS.pos = 0; LS.step = 0; }
+  const my = ++LS.seq;
+  LS.playing = true; wake(true); renderListen();
+  while (LS && my === LS.seq){
+    if (LS.pos >= LS.ids.length){
+      if (!conf.lloop) break;
+      LS.pos = 0; LS.step = 0;
+    }
+    const steps = listenSteps(LS.ids[LS.pos], lsJa());
+    const nx = LS.ids[LS.pos + 1]; if (nx) listenSteps(nx, false).forEach(s => audioUrl(cleanTxt(s.t)));   // 次のカードの音声を先に取りに行く
+    while (LS && my === LS.seq && LS.step < steps.length){
+      renderListen();
+      await playOne(steps[LS.step], my);
+      if (!LS || my !== LS.seq) return;
+      LS.step++;
+      if (LS.step < steps.length) await sleep(steps[LS.step].ja || steps[LS.step - 1].ja ? 500 : 900);
+    }
+    if (!LS || my !== LS.seq) return;
+    await sleep(1300);
+    if (!LS || my !== LS.seq) return;
+    LS.pos++; LS.step = 0;
+  }
+  if (LS && my === LS.seq){ LS.playing = false; wake(false); renderListen(); }
+}
+function lsPause(){ if (!LS) return; LS.seq++; LS.playing = false; stopAudio(); wake(false); renderListen(); }
+function lsToggle(){ if (!LS) return; if (LS.playing) lsPause(); else lsRun(); }
+function lsJump(d){
+  if (!LS || !LS.ids.length) return;
+  const was = LS.playing; LS.seq++; stopAudio();
+  if (d < 0 && LS.step > 0) LS.step = 0;                   // 途中なら、まずそのカードの頭へ
+  else { LS.pos = Math.min(Math.max(LS.pos + d, 0), LS.ids.length - 1); LS.step = 0; }
+  if (was) lsRun(); else renderListen();
+}
+function openListen(back){
+  stopAudio();
+  LS = { back, ids: studiedOn(today - back), pos: 0, step: 0, playing: false, seq: 0 };
+  $("dash").hidden = true; $("study").hidden = true; $("listen").hidden = false; lastAct = Date.now(); scrollTo(0, 0);
+  try {
+    const ms = navigator.mediaSession;
+    if (ms){ ms.setActionHandler("play", () => { if (LS && !LS.playing) lsRun(); }); ms.setActionHandler("pause", () => lsPause()); ms.setActionHandler("nexttrack", () => lsJump(1)); ms.setActionHandler("previoustrack", () => lsJump(-1)); }
+  } catch (e) {}
+  lsRun();
+}
+function closeListen(){
+  if (!LS) return;
+  LS.seq++; stopAudio(); wake(false); LS = null;
+  $("listen").hidden = true; $("dash").hidden = false; renderDash();
+}
+function renderListen(){
+  const box = $("listen"); if (!LS || !box) return;
+  const n = LS.ids.length, ja = lsJa(), nT = studiedOn(today).length, nY = studiedOn(today - 1).length;
+  const id = LS.ids[Math.min(LS.pos, n - 1)], c = BY[id];
+  const steps = id ? listenSteps(id, ja) : [];
+  const fin = LS.pos >= n;
+  const pct = n ? Math.min(100, (fin ? n : LS.pos) / n * 100) : 0;
+  const seg = (attr, opts, curV) => `<div class="seg" role="group">${opts.map(([v, t, dis]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(curV)}"${dis ? " disabled" : ""}>${t}</button>`).join("")}</div>`;
+  const lines = steps.map((s, i) => `<div class="ln ${s.ja ? "ja" : "en"}${i === 0 ? " front" : ""}${LS.playing && !fin && i === LS.step ? " now" : ""}">${esc(s.t)}</div>`).join("");
+  const setName = c ? (deckOf(id) === "a" ? SECS.a.name : deckOf(id) === "d" ? SECS.d.name : c.d || SECS.p.name) : "";
+  box.innerHTML = `<div class="stop"><span class="ttl">音声で復習</span><span>${n ? `${Math.min(LS.pos + 1, n)} / ${n}` : ""}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${mins(totalSec())}</b>分</span><button class="btn" id="lsBack" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="lsopt">${seg("lm", [["e", "英語だけ"], ["ej", "英語と日本語"]], ja ? "ej" : "e")}${seg("lday", [[0, `今日 ${nT}枚`, !nT], [1, `昨日 ${nY}枚`, !nY]], LS.back)}<label class="lsloop"><input type="checkbox" id="lsLoop"${conf.lloop ? " checked" : ""}> くり返す</label></div>` +
+    (n ? `<div class="card" id="lsCard"><div class="lab"><span>${esc(setName)}</span></div>${fin ? `<div class="ln front">${LS.back ? "昨日" : "今日"}の ${n}枚を流し終わりました</div>` : lines}</div>
+    <div class="lsctl"><button id="lsPrev" type="button" aria-label="前へ">⏮</button><button class="btn pri" id="lsPlay" type="button">${LS.playing ? "⏸ 一時停止" : fin ? "▶ もう一度" : "▶ 再生"}</button><button id="lsNext" type="button" aria-label="次へ">⏭</button></div>
+    <p class="hintline">画面を開いたままにしてください（流している間は画面が消えないようにしています）。<span class="k"> Space で再生と一時停止、← → で前後のカード</span></p>`
+      : `<p class="msg">${LS.back ? "昨日" : "今日"}答えたカードはまだありません。</p>`);
+  try { if (navigator.mediaSession && c && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: steps[0]?.t || "", artist: "My English Expressions", album: "音声で復習" }); } catch (e) {}
+}
+$("listen").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || b.disabled || !LS) return;
+  if (b.id === "lsBack") return closeListen();
+  if (b.id === "lsPlay") return lsToggle();
+  if (b.id === "lsPrev") return lsJump(-1);
+  if (b.id === "lsNext") return lsJump(1);
+  if (b.dataset.lm){ if ((conf.lm || "e") === b.dataset.lm) return; conf.lm = b.dataset.lm; saveConf(); LS.step = 0; if (LS.playing){ LS.seq++; stopAudio(); lsRun(); } else renderListen(); return; }
+  if (b.dataset.lday !== undefined){ const back = +b.dataset.lday; if (back === LS.back) return; LS.seq++; stopAudio(); LS.back = back; LS.ids = studiedOn(today - back); LS.pos = 0; LS.step = 0; return lsRun(); }
+});
+$("listen").addEventListener("change", e => { if (e.target.id === "lsLoop"){ conf.lloop = e.target.checked; saveConf(); } });
 
 /* ================= 画面：My Expressions（選ぶ） ================= */
 let theme = "all", cur = null;
@@ -915,6 +1094,12 @@ addEventListener("keydown", e => {
   if (e.key === "Escape" && e.target.matches("input")) { e.target.blur(); return; }
   if (e.target.matches("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
   const v = location.hash || "#today";
+  if (v === "#today" && LS){
+    if (e.key === " "){ e.preventDefault(); if (!e.repeat) lsToggle(); return; }
+    if (e.key === "ArrowRight"){ e.preventDefault(); return lsJump(1); }
+    if (e.key === "ArrowLeft"){ e.preventDefault(); return lsJump(-1); }
+    return;
+  }
   if (v === "#today" && session){
     const S = session, k = e.key;
     if (k === "z" || k === "Z") return undo();
@@ -953,7 +1138,7 @@ function route(){
   for (const n of ["today", "mine", "cards", "prefs"]) $("v-" + n).hidden = !ready || v !== "#" + n;
   $("nav").hidden = !ready;
   if (!ready) return;
-  if (v === "#today"){ if (session) renderStudy(); else renderDash(); }
+  if (v === "#today"){ if (LS) renderListen(); else if (session) renderStudy(); else renderDash(); }
   if (v === "#mine"){ fillRounds(); chips(); renderMine(); }
   if (v === "#cards") renderCards();
   if (v === "#prefs") renderPrefs();
