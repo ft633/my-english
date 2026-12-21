@@ -775,7 +775,7 @@ function renderStudy(){
   let total, pos;
   if (S.k === "d"){ total = S.list.length; pos = S.pos; } else { total = S.total; pos = S.done; }
   const pct = total ? Math.min(100, pos / total * 100) : 0;
-  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${mins(totalSec())}</b>分</span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">⏱ 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
   if (S.k === "d"){
     const c = dailyCard(S.cur);
     const dots = `<div class="dots">${S.list.map((_, i) => `<i class="${S.dots[i] || (i === S.pos ? "c" : "")}"></i>`).join("")}</div>`;
@@ -952,7 +952,7 @@ function renderListen(){
   const seg = (attr, opts, curV) => `<div class="seg" role="group">${opts.map(([v, t, dis]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(curV)}"${dis ? " disabled" : ""}>${t}</button>`).join("")}</div>`;
   const lines = steps.map((s, i) => `<div class="ln ${s.ja ? "ja" : "en"}${i === 0 ? " front" : ""}${LS.playing && !fin && i === LS.step ? " now" : ""}">${esc(s.t)}</div>`).join("");
   const setName = c ? (deckOf(id) === "a" ? SECS.a.name : deckOf(id) === "d" ? SECS.d.name : c.d || SECS.p.name) : "";
-  box.innerHTML = `<div class="stop"><span class="ttl">音声で復習</span><span>${n ? `${Math.min(LS.pos + 1, n)} / ${n}` : ""}</span><span class="sp"></span><span class="tm" title="通算の勉強時間">⏱ <b class="tm-total">${mins(totalSec())}</b>分</span><button class="btn" id="lsBack" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>
+  box.innerHTML = `<div class="stop"><span class="ttl">音声で復習</span><span>${n ? `${Math.min(LS.pos + 1, n)} / ${n}` : ""}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">⏱ 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn" id="lsBack" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>
     <div class="lsopt">${seg("lm", [["e", "英語だけ"], ["ej", "英語と日本語"]], ja ? "ej" : "e")}${seg("lday", [[0, `今日 ${nT}枚`, !nT], [1, `昨日 ${nY}枚`, !nY]], LS.back)}<label class="lsloop"><input type="checkbox" id="lsLoop"${conf.lloop ? " checked" : ""}> くり返す</label></div>` +
     (n ? `<div class="card" id="lsCard"><div class="lab"><span>${esc(setName)}</span></div>${fin ? `<div class="ln front">${LS.back ? "昨日" : "今日"}の ${n}枚を流し終わりました</div>` : lines}</div>
     <div class="lsctl"><button id="lsPrev" type="button" aria-label="前へ">⏮</button><button class="btn pri" id="lsPlay" type="button">${LS.playing ? "⏸ 一時停止" : fin ? "▶ もう一度" : "▶ 再生"}</button><button id="lsNext" type="button" aria-label="次へ">⏭</button></div>
