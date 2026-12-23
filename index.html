@@ -38,6 +38,8 @@ nav a[aria-current=page]{background:rgba(255,255,255,.18);color:#fff}
 main.wrap{padding-top:20px;padding-bottom:40px}
 .msg{color:var(--sub);padding:20px 0}
 [hidden]{display:none!important}
+.ic{width:1.2em;height:1.2em;vertical-align:-.24em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn,.seg button,.subacts button,.subacts a{white-space:nowrap}
 
 /* 今日 */
 .today{max-width:900px;margin:0 auto}
@@ -50,6 +52,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .sec h3{margin:0;font-size:15.5px;color:var(--ink)}
 .sec .cnt{grid-column:1/-1;align-self:end;display:flex;align-items:baseline;gap:6px;color:var(--sub);font-size:13px}
 .sec .cnt b{font-size:34px;color:var(--ink);line-height:1}
+.sec .cnt .zero b{margin-right:6px}
 .sec .cnt .dn{margin-left:auto}
 .sec .more{grid-column:1/-1;justify-self:start;min-height:36px;padding:4px 14px;font-size:14px;margin-top:4px}
 .btn.more small.k{opacity:.55;font-weight:500}
@@ -90,6 +93,12 @@ main.wrap{padding-top:20px;padding-bottom:40px}
   .sec .cnt{grid-column:auto;align-self:center;flex-wrap:wrap;justify-content:flex-end;gap:0 4px}
   .sec .cnt b{font-size:26px}
   .sec .cnt .dn{flex-basis:100%;text-align:right;margin:0;font-size:12px}
+  .sec.done{gap:0 10px}
+  .sec.done .n{grid-row:1/3}
+  .sec.done .zero{display:none}
+  .sec.done .cnt{grid-column:2;grid-row:2;justify-content:flex-start}
+  .sec.done .cnt .dn{text-align:left}
+  .sec.done .more{grid-column:3;grid-row:1/3;margin:0}
   #goAll{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));box-shadow:0 6px 18px rgba(0,0,0,.18)}
 }
 
@@ -97,7 +106,11 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .study{max-width:860px;margin:0 auto}
 .stop{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px;color:var(--sub)}
 .stop .ttl{font-weight:700;color:var(--ink);font-size:15px}
+.stop>*{flex:none;white-space:nowrap}
+.stop .ttl{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 .stop .sp{margin-left:auto}
+.stop .ttl .sm,.quit .ic{display:none}
+@media(max-width:640px){.stop{gap:8px}.stop .ttl .lg,.quit span{display:none}.stop .ttl .sm{display:inline}.quit .ic{display:block}.quit{width:42px;padding:0;display:grid;place-items:center;font-size:17px;color:var(--text)}}
 .bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;margin:0 0 12px}
 .bar i{display:block;height:100%;background:var(--brand);transition:width .25s}
 /* カードの高さを固定して、答えを見る前と後でボタンの位置を変えない。長い裏はカードの中でスクロール。長い URL や単語は折り返す */
@@ -121,14 +134,15 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .acts small{display:block;font-weight:500;font-size:12px;opacity:.8}
 .subacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .subacts button{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--sub)}
-.subacts a{display:inline-flex;align-items:center;white-space:pre;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--brand);text-decoration:none}
+.subacts button,.subacts a{display:inline-flex;align-items:center;gap:5px}
+.subacts a{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--brand);text-decoration:none}
 .subacts .tool{color:var(--brand)}
-.subacts .gap{flex:1 1 0}
+.subacts .find{display:flex;gap:8px;margin-left:auto}
 .card .bt{display:grid;gap:8px;align-content:start}
 /* 画像：PC は文の右、スマホは文の上（どちらもスクロールしなくても見える位置） */
 .card .back.wi{align-items:start}
 @media(min-width:641px){.card .back.wi{grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:8px 20px}.card .back.wi .imgs{order:2;justify-content:flex-end}}
-@media(max-width:640px){.imgs img{max-height:150px!important}.subacts .gap{flex-basis:100%!important;height:0;margin-top:-8px}}
+@media(max-width:640px){.imgs img{max-height:150px!important}.subacts .find{flex:1 0 100%;display:grid;grid-template-columns:1.5fr 1fr 1fr}.subacts .find>*{flex-direction:column;justify-content:center;gap:2px;padding:6px 4px;font-size:12px;line-height:1.3}.subacts .find .ic{font-size:16px}}
 .imgs{display:flex;flex-wrap:wrap;gap:8px}
 .imgs figure{margin:0;position:relative;min-width:90px;min-height:70px;background:var(--bg);border-radius:10px;overflow:hidden}
 .imgs img{display:block;max-width:100%;max-height:240px;border-radius:10px}
@@ -299,6 +313,24 @@ select{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--b
 /* ================= 基本 ================= */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// アイコンは線画の SVG で持つ。絵文字は端末ごとに形も色も違うので使わない（2026-12-22 本人の依頼）
+const IC = {
+  spk: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m4 18 5-5 3.5 3.5L16 13l5 5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  head: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-4"/>',
+  off: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>',
+  prev: '<path d="M19 5v14L8 12z" fill="currentColor"/><path d="M5 5v14"/>',
+  next: '<path d="M5 5v14l11-7z" fill="currentColor"/><path d="M19 5v14"/>'
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const DAY = 86400000, ROLL = 4 * 3600000;
 const dayNum = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000 - ROLL) / DAY);
 const dayStart = n => { const a = n * DAY + ROLL; return a + new Date(a).getTimezoneOffset() * 60000; };
@@ -576,7 +608,7 @@ function moreLeft(k){ return k === "d" ? planD().more : planAP(k).more; }
 function addMore(k){
   const L = logToday(); L.x = { ...(L.x || {}) }; L.x[k] = (L.x[k] || 0) + MORE[k]; saveLog();
 }
-const moreBtn = (k, key) => { const n = Math.min(MORE[k], moreLeft(k)); return n ? `<button class="btn more" type="button" data-more="${k}">＋${n}枚やる${key ? `<small class="k"> M</small>` : ""}</button>` : ""; };
+const moreBtn = (k, key) => { const n = Math.min(MORE[k], moreLeft(k)); return n ? `<button class="btn more" type="button" data-more="${k}">${ic("plus")} ${n}枚やる${key ? `<small class="k"> M</small>` : ""}</button>` : ""; };
 
 /* ================= Anki と同じ間隔の計算（2択） ================= */
 const STEPS = [1, 10], RELEARN = 10;
@@ -732,7 +764,7 @@ function weekHTML(){
   const W = "日月火水木金土", days = [];
   for (let d = today - 27; d <= today; d++){
     const t = new Date(dayStart(d)), on = dayDone(d);
-    days.push(`<div class="wk-d${on ? " on" : ""}${d === today ? " today" : ""}${d === today && pop ? " pop" : ""}"><span>${d === today ? "今日" : W[t.getDay()]}</span><span class="dt">${t.getMonth() + 1 === new Date(dayStart(d - 1)).getMonth() + 1 ? t.getDate() : (t.getMonth() + 1) + "/" + t.getDate()}</span><span class="ck">${on ? "✓" : ""}</span></div>`);
+    days.push(`<div class="wk-d${on ? " on" : ""}${d === today ? " today" : ""}${d === today && pop ? " pop" : ""}"><span>${d === today ? "今日" : W[t.getDay()]}</span><span class="dt">${t.getMonth() + 1 === new Date(dayStart(d - 1)).getMonth() + 1 ? t.getDate() : (t.getMonth() + 1) + "/" + t.getDate()}</span><span class="ck">${on ? ic("check") : ""}</span></div>`);
   }
   const sub = best > sk ? `最長 ${best}日` : done && sk > 1 ? "いまが最長です" : "";
   const lc = learnedCount(), lt = LOG[today]?.m || 0;
@@ -756,7 +788,7 @@ function renderDash(){
   const L = logToday(), doneOf = { a: (L.an || 0) + (L.ar || 0), p: (L.pn || 0) + (L.pr || 0), d: L.d || 0 };
   const rows = ORDER.map((k, i) => {
     const r = remaining(k), dn = `<span class="dn">${doneOf[k] ? `今日 ${doneOf[k]}枚済` : ""}</span>`;
-    if (!r) return `<div class="sec done"><span class="n">✓</span><h3>${SECS[k].name}</h3><span class="cnt"><b>0</b>枚${dn}</span>${moreBtn(k)}</div>`;
+    if (!r) return `<div class="sec done"><span class="n">${ic("check")}</span><h3>${SECS[k].name}</h3><span class="cnt"><span class="zero"><b>0</b>枚</span>${dn}</span>${moreBtn(k)}</div>`;
     return `<button class="sec" type="button" data-start="${k}"><span class="n">${i + 1}</span><h3>${SECS[k].name}</h3><span class="cnt"><b>${r}</b>枚${dn}</span></button>`;
   }).join("");
   const any = ORDER.some(k => remaining(k));
@@ -764,7 +796,7 @@ function renderDash(){
   const nT = studiedOn(today).length, nY = nT ? 0 : studiedOn(today - 1).length;
   $("dash").innerHTML = weekHTML() + `<div class="plan">${rows}</div>` +
     (any ? `<button class="btn pri big" id="goAll" type="button">今日の練習を始める</button>` : `<p class="msg" style="text-align:center">今日はすべて終わりました</p>`) +
-    (nT || nY ? `<button class="btn lsgo${any ? "" : " pri"}" id="goListen" type="button" data-back="${nT ? 0 : 1}">🎧 音声で復習<small>${nT ? `今日の ${nT}枚` : `昨日の ${nY}枚`}</small></button>` : "");
+    (nT || nY ? `<button class="btn lsgo${any ? "" : " pri"}" id="goListen" type="button" data-back="${nT ? 0 : 1}">${ic("head")} 音声で復習<small>${nT ? `今日の ${nT}枚` : `昨日の ${nY}枚`}</small></button>` : "");
   renderHead(); slideWeek();
 }
 $("dash").addEventListener("click", e => {
@@ -786,9 +818,9 @@ function lookTerm(id){
 }
 const lookUrl = (id, img) => "https://www.google.com/search?" + (img ? "udm=2&q=" + encodeURIComponent(lookTerm(id) + " meaning") : "q=" + encodeURIComponent(lookTerm(id) + " 意味 ニュアンス 語源"));
 const lookOpen = img => window.open(lookUrl(session.cur, img), "_blank", "noopener");
-const toolsHTML = id => `<span class="gap"></span><a id="aLook" href="${esc(lookUrl(id))}" target="_blank" rel="noopener">🔍 ニュアンス・語源<span class="k"> G</span></a><a id="aImg" href="${esc(lookUrl(id, true))}" target="_blank" rel="noopener">画像を探す<span class="k"> I</span></a><button class="tool" id="bAddImg" type="button" aria-expanded="${!!session.addImg}">＋ 画像を追加</button>`;
+const toolsHTML = id => `<span class="find"><a id="aLook" href="${esc(lookUrl(id))}" target="_blank" rel="noopener">${ic("search")}ニュアンス・語源<span class="k"> G</span></a><a id="aImg" href="${esc(lookUrl(id, true))}" target="_blank" rel="noopener">${ic("image")}画像を探す<span class="k"> I</span></a><button class="tool" id="bAddImg" type="button" aria-expanded="${!!session.addImg}">${ic("plus")}画像を追加</button></span>`;
 const addImgHTML = () => session.addImg ? `<div class="addimg"><button class="btn" id="bPaste" type="button">コピーした画像を貼る</button><label class="btn">写真から選ぶ<input type="file" id="fImg" accept="image/*" hidden></label><p>画像を長押し（PC では右クリック）して「コピー」してから、ここで貼ります。PC では Ctrl+V だけでも追加できます。</p></div>` : "";
-const imgsHTML = id => imgsOf(id).length ? `<div class="imgs">${imgsOf(id).map((u, i) => `<figure><img data-u="${esc(u)}" alt="ニュアンスの画像"><button type="button" data-delimg="${i}" aria-label="この画像をはずす">✕</button></figure>`).join("")}</div>` : "";
+const imgsHTML = id => imgsOf(id).length ? `<div class="imgs">${imgsOf(id).map((u, i) => `<figure><img data-u="${esc(u)}" alt="ニュアンスの画像"><button type="button" data-delimg="${i}" aria-label="この画像をはずす">${ic("x")}</button></figure>`).join("")}</div>` : "";
 const imgMemo = new Map();
 function imgSrc(u){
   if (imgMemo.has(u)) return imgMemo.get(u);
@@ -867,7 +899,7 @@ function renderStudy(){
   let total, pos;
   if (S.k === "d"){ total = S.list.length; pos = S.pos; } else { total = S.total; pos = S.done; }
   const pct = total ? Math.min(100, pos / total * 100) : 0;
-  const head = `<div class="stop"><span class="ttl">${sec.name}</span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">⏱ 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn" id="toDash" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const head = `<div class="stop"><span class="ttl"><span class="lg">${sec.name}</span><span class="sm">${sec.short}</span></span><span>${pos} / ${total}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">${ic("clock")} 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn quit" id="toDash" type="button" aria-label="やめる">${ic("x")}<span>やめる</span></button></div><div class="bar"><i style="width:${pct}%"></i></div>`;
   if (S.k === "d"){
     const c = dailyCard(S.cur);
     const dots = `<div class="dots">${S.list.map((_, i) => `<i class="${S.dots[i] || (i === S.pos ? "c" : "")}"></i>`).join("")}</div>`;
@@ -875,9 +907,9 @@ function renderStudy(){
     box.innerHTML = head + dots + `<div class="card" id="card" role="button" tabindex="0" aria-label="簡単として次へ">
       <div class="lab"><span>${esc(c.s || "")}</span>${state(S.cur)?.r === "hard" ? "<span>前回：難しい</span>" : ""}</div>
       <div class="front">${esc(c.f)}</div>${S.showJa && c.j ? `<div class="jj">${esc(c.j)}</div>` : ""}${S.showJa ? imgsHTML(S.cur) : ""}
-      <button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button></div>
+      <button class="spk" id="spk" type="button" aria-label="読み上げ">${ic("spk")}</button></div>
       <div class="acts"><button class="hard" id="bHard" type="button">難しい<small class="k">A</small></button><button class="ok" id="bEasy" type="button">簡単<small class="k">Space</small></button></div>
-      <div class="subacts"><button id="bJa" type="button">訳${imgsOf(S.cur).length ? "・画像" : ""}<span class="k"> J</span></button><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button>${toolsHTML(S.cur)}</div>` + addImgHTML();
+      <div class="subacts"><button id="bJa" type="button">訳${imgsOf(S.cur).length ? "・画像" : ""}<span class="k"> J</span></button><button id="bUndo" type="button">${ic("undo")}戻る<span class="k"> Z</span></button><button id="bEx" type="button">${ic("off")}はずす<span class="k"> X</span></button>${toolsHTML(S.cur)}</div>` + addImgHTML();
   } else {
     const c = BY[S.cur], st = state(S.cur);
     box.className = "study";
@@ -885,13 +917,13 @@ function renderStudy(){
     const wi = imgsOf(S.cur).length ? " wi" : "";
     const back = S.revealed ? (S.k === "a"
       ? `<div class="back${wi}">${imgsHTML(S.cur)}<div class="bt"><div class="en">${esc(c.b)}</div>${c.n ? `<div class="note">${esc(c.n)}</div>` : ""}</div></div>`
-      : `<div class="back${wi}">${imgsHTML(S.cur)}<div class="bt"><div class="pb">${esc(c.b)}</div>${firstEnglishLine(c.b) ? `<div><button class="btn" id="spkEx" type="button">🔊 例文</button></div>` : ""}</div></div>`) : "";
+      : `<div class="back${wi}">${imgsHTML(S.cur)}<div class="bt"><div class="pb">${esc(c.b)}</div>${firstEnglishLine(c.b) ? `<div><button class="btn" id="spkEx" type="button">${ic("spk")} 例文</button></div>` : ""}</div></div>`) : "";
     box.innerHTML = head + `<div class="card" id="card" role="button" tabindex="0" aria-label="答えを見る">
       <div class="lab"><span>${esc(S.k === "a" ? c.s : c.d)}</span>${isNew(st) ? "<span>新しい</span>" : st.q === "rev" ? "" : "<span>学習中</span>"}</div>
       <div class="front">${esc(c.f)}</div>${back}
-      ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button>` : ""}</div>` +
+      ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">${ic("spk")}</button>` : ""}</div>` +
       (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${S.k === "a" && okk.q === "rev" && okk.ivl > LEARNED_DAYS ? "毎日見る英語へ" : label(okk) + "後"}</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
-      `<div class="subacts"><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button>${S.revealed ? toolsHTML(S.cur) : ""}</div>` + (S.revealed ? addImgHTML() : "");
+      `<div class="subacts"><button id="bUndo" type="button">${ic("undo")}戻る<span class="k"> Z</span></button><button id="bEx" type="button">${ic("off")}はずす<span class="k"> X</span></button>${S.revealed ? toolsHTML(S.cur) : ""}</div>` + (S.revealed ? addImgHTML() : "");
   }
   fillImgs(); renderHead();
 }
@@ -1050,10 +1082,10 @@ function renderListen(){
   const seg = (attr, opts, curV) => `<div class="seg" role="group">${opts.map(([v, t, dis]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(curV)}"${dis ? " disabled" : ""}>${t}</button>`).join("")}</div>`;
   const lines = steps.map((s, i) => `<div class="ln ${s.ja ? "ja" : "en"}${i === 0 ? " front" : ""}${LS.playing && !fin && i === LS.step ? " now" : ""}">${esc(s.t)}</div>`).join("");
   const setName = c ? (deckOf(id) === "a" ? SECS.a.name : deckOf(id) === "d" ? SECS.d.name : c.d || SECS.p.name) : "";
-  box.innerHTML = `<div class="stop"><span class="ttl">音声で復習</span><span>${n ? `${Math.min(LS.pos + 1, n)} / ${n}` : ""}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">⏱ 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn" id="lsBack" type="button">やめる</button></div><div class="bar"><i style="width:${pct}%"></i></div>
+  box.innerHTML = `<div class="stop"><span class="ttl">音声で復習</span><span>${n ? `${Math.min(LS.pos + 1, n)} / ${n}` : ""}</span><span class="sp"></span><span class="tm" title="今日の勉強時間">${ic("clock")} 今日 <b class="tm-today">${mins(todaySec())}</b>分</span><button class="btn quit" id="lsBack" type="button" aria-label="やめる">${ic("x")}<span>やめる</span></button></div><div class="bar"><i style="width:${pct}%"></i></div>
     <div class="lsopt">${seg("lm", [["e", "英語だけ"], ["ej", "英語と日本語"]], ja ? "ej" : "e")}${seg("lday", [[0, `今日 ${nT}枚`, !nT], [1, `昨日 ${nY}枚`, !nY]], LS.back)}<label class="lsloop"><input type="checkbox" id="lsLoop"${conf.lloop ? " checked" : ""}> くり返す</label></div>` +
     (n ? `<div class="card" id="lsCard"><div class="lab"><span>${esc(setName)}</span></div>${fin ? `<div class="ln front">${LS.back ? "昨日" : "今日"}の ${n}枚を流し終わりました</div>` : lines}</div>
-    <div class="lsctl"><button id="lsPrev" type="button" aria-label="前へ">⏮</button><button class="btn pri" id="lsPlay" type="button">${LS.playing ? "⏸ 一時停止" : fin ? "▶ もう一度" : "▶ 再生"}</button><button id="lsNext" type="button" aria-label="次へ">⏭</button></div>
+    <div class="lsctl"><button id="lsPrev" type="button" aria-label="前へ">${ic("prev")}</button><button class="btn pri" id="lsPlay" type="button">${LS.playing ? ic("pause") + " 一時停止" : ic("play") + (fin ? " もう一度" : " 再生")}</button><button id="lsNext" type="button" aria-label="次へ">${ic("next")}</button></div>
     <p class="hintline">画面を開いたままにしてください（流している間は画面が消えないようにしています）。<span class="k"> Space で再生と一時停止、← → で前後のカード</span></p>`
       : `<p class="msg">${LS.back ? "昨日" : "今日"}答えたカードはまだありません。</p>`);
   try { if (navigator.mediaSession && c && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: steps[0]?.t || "", artist: "My English Expressions", album: "音声で復習" }); } catch (e) {}
@@ -1091,7 +1123,7 @@ function mcHTML(i){
   return `<article class="mc${k ? " keep" : ""}${i.id === cur ? " cur" : ""}" data-id="${esc(i.id)}">
     <div class="meta"><b class="no">No.${esc(i.order)}</b><span class="tag">${esc(i.theme)}</span><span class="tag${i.kind === "ext" ? " ext" : ""}">${esc(KIND[i.kind] || i.kind)}</span><span>第${esc(i.round)}回</span></div>
     <p class="men">${esc(i.en)}</p><p class="mja">${esc(i.ja)}</p><p class="msrc">${esc(i.src)}</p>
-    <div class="row"><button type="button" data-s="keep" aria-pressed="${k}">${k ? "✓ " : ""}残す</button><input class="memo" id="memo-${esc(i.id)}" placeholder="メモ" value="${esc(m.memo || "")}" aria-label="メモ"></div></article>`;
+    <div class="row"><button type="button" data-s="keep" aria-pressed="${k}">${k ? ic("check") + " " : ""}残す</button><input class="memo" id="memo-${esc(i.id)}" placeholder="メモ" value="${esc(m.memo || "")}" aria-label="メモ"></div></article>`;
 }
 function renderMine(){
   const v = mineVisible();
@@ -1101,7 +1133,7 @@ function patchMine(id){
   const el = document.querySelector(`.mc[data-id="${CSS.escape(id)}"]`); if (!el) return;
   const m = marks[id] || {}, k = isKeep(id);
   el.className = "mc" + (k ? " keep" : "") + (id === cur ? " cur" : "");
-  const b = el.querySelector(".row button"); b.setAttribute("aria-pressed", String(k)); b.textContent = (k ? "✓ " : "") + "残す";
+  const b = el.querySelector(".row button"); b.setAttribute("aria-pressed", String(k)); b.innerHTML = (k ? ic("check") + " " : "") + "残す";
   const memo = el.querySelector(".memo"); if (memo && document.activeElement !== memo) memo.value = m.memo || "";
 }
 async function saveMark(id, patch){
@@ -1167,10 +1199,10 @@ function renderPrefs(){
     <div class="pg"><h3>読み上げ</h3>
       ${chk("autoA", "意識して覚える英語：答えを見たら英文を読む")}
       ${chk("autoP", "これまで出てきた英語：答えを見たら表の英語を読む")}
-      ${chk("autoD", "毎日見る英語：自動で読む（ふだんは🔊を押したときだけ）")}
+      ${chk("autoD", "毎日見る英語：自動で読む（ふだんは音声のボタンを押したときだけ）")}
       <label class="pr"><span>読み上げの声<small>録音がない文だけに使います</small></span><select id="c-voice"><option value="">自動</option>${voices.map(v => `<option value="${esc(v.name)}"${v.name === conf.voice ? " selected" : ""}>${esc(v.name)}（${esc(v.lang)}）</option>`).join("")}</select></label>
       <label class="pr"><span>速さ</span><select id="c-rate">${[0.8, 0.9, 1, 1.1, 1.2].map(r => `<option value="${r}"${+conf.rate === r ? " selected" : ""}>${r}</option>`).join("")}</select></label>
-      <div><button class="btn" id="tryVoice" type="button">🔊 試しに聞く</button></div></div>
+      <div><button class="btn" id="tryVoice" type="button">${ic("spk")} 試しに聞く</button></div></div>
     <div class="pg"><h3>同期</h3><p style="margin:0;font-size:14px">記録は答えるたびに GitHub の secret gist に保存され、ページを開き直したり戻ってきたりしたときにほかの端末の分を取り込みます。</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="syncNow" type="button">今すぐ同期</button><button class="btn" id="unlink" type="button">この端末の接続を外す</button></div></div>
     <div class="pg"><h3>iPhone で使う</h3><p style="margin:0;font-size:14px">Safari でこのページを開き、共有ボタンから「ホーム画面に追加」を選びます。ホーム画面のアイコンから開いたら、最初に1回だけトークンを貼り付けてください。</p></div>`;
