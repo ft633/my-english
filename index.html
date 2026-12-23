@@ -49,7 +49,7 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .sec .n{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--brand);font-weight:700;display:grid;place-items:center;font-size:14px}
 .sec.done{background:var(--okSoft);border-color:transparent}
 .sec.done .n{background:var(--ok);color:#fff}
-.sec h3{margin:0;font-size:15.5px;color:var(--ink)}
+.sec h3{margin:0;white-space:nowrap;font-size:15.5px;color:var(--ink)}
 .sec .cnt{grid-column:1/-1;align-self:end;display:flex;align-items:baseline;gap:6px;color:var(--sub);font-size:13px}
 .sec .cnt b{font-size:34px;color:var(--ink);line-height:1}
 .sec .cnt .zero b{margin-right:6px}
@@ -556,10 +556,14 @@ function dailyCard(id){
 function members(k){ return Object.keys(BY).filter(id => deckOf(id) === k && !state(id)?.x); }
 
 /* ================= 今日の出題を作る ================= */
+// 決めた枚数を超えて答えた枚数
+function overDone(k){
+  const L = logToday(), over = (n, cap) => Math.max(0, (n || 0) - cap);
+  return k === "d" ? over(L.d, conf.dCount) : over(L[k + "n"], conf[k + "New"]) + over(L[k + "r"], conf[k + "Rev"]);
+}
 function planAP(k){
-  const L = logToday(), now = Date.now(), end = dayStart(today + 1);
-  let newCap = Math.max(0, (k === "a" ? conf.aNew : conf.pNew) - (L[k + "n"] || 0));
-  let revCap = Math.max(0, (k === "a" ? conf.aRev : conf.pRev) - (L[k + "r"] || 0));
+  const L = logToday(), end = dayStart(today + 1);
+  let newCap = Math.max(0, conf[k + "New"] - (L[k + "n"] || 0)), revCap = Math.max(0, conf[k + "Rev"] - (L[k + "r"] || 0));
   const learn = [], rev = [], nw = [];
   for (const id of members(k)){
     const s = state(id);
@@ -568,7 +572,8 @@ function planAP(k){
     else if (s.due < end) rev.push(id);
   }
   // 今日だけ増やした分（＋N枚）。期限の来た復習が残っていればそちらを先に、残りは新しいカードに使う
-  const ex = L.x?.[k] || 0, exRev = Math.min(ex, Math.max(0, rev.length - revCap));
+  // 決めた枚数を超えて答えた分は、増やした分から引く（引かないと、何度やっても同じ枚数がまた出る。2026-12-22 修正）
+  const ex = Math.max(0, (L.x?.[k] || 0) - overDone(k)), exRev = Math.min(ex, Math.max(0, rev.length - revCap));
   revCap += exRev; newCap += ex - exRev;
   rev.sort((x, y) => state(x).due - state(y).due);
   if (k === "a"){ // 新しいカードは My Expressions → 基本動詞 → PhrasePocket の順
@@ -602,11 +607,14 @@ function remaining(k){
   if (k === "d") return planD().length;
   const p = planAP(k); return p.learn.length + p.rev.length + p.nw.length;
 }
+// 追加は今日の分が終わってから出るので、追加した日はそのセットの今日の分は済んでいる。追加の残りは「今日の分」に数えない
+const extraOn = k => (logToday().x?.[k] || 0) > 0;
+const todo = k => extraOn(k) ? 0 : remaining(k);
 // 今日だけ枚数を足す。1回で足す枚数はセットごとに約3〜7分ぶん
 const MORE = { a: 5, p: 10, d: 20 };
 function moreLeft(k){ return k === "d" ? planD().more : planAP(k).more; }
 function addMore(k){
-  const L = logToday(); L.x = { ...(L.x || {}) }; L.x[k] = (L.x[k] || 0) + MORE[k]; saveLog();
+  const L = logToday(); L.x = { ...(L.x || {}) }; L.x[k] = Math.max(L.x[k] || 0, overDone(k)) + MORE[k]; saveLog();
 }
 const moreBtn = (k, key) => { const n = Math.min(MORE[k], moreLeft(k)); return n ? `<button class="btn more" type="button" data-more="${k}">${ic("plus")} ${n}枚やる${key ? `<small class="k"> M</small>` : ""}</button>` : ""; };
 
@@ -788,10 +796,10 @@ function renderDash(){
   const L = logToday(), doneOf = { a: (L.an || 0) + (L.ar || 0), p: (L.pn || 0) + (L.pr || 0), d: L.d || 0 };
   const rows = ORDER.map((k, i) => {
     const r = remaining(k), dn = `<span class="dn">${doneOf[k] ? `今日 ${doneOf[k]}枚済` : ""}</span>`;
-    if (!r) return `<div class="sec done"><span class="n">${ic("check")}</span><h3>${SECS[k].name}</h3><span class="cnt"><span class="zero"><b>0</b>枚</span>${dn}</span>${moreBtn(k)}</div>`;
+    if (!r || extraOn(k)) return `<div class="sec done"><span class="n">${ic("check")}</span><h3>${SECS[k].name}</h3><span class="cnt"><span class="zero"><b>0</b>枚</span>${dn}</span>${r ? `<button class="btn more" type="button" data-start="${k}">続き ${r}枚</button>` : moreBtn(k)}</div>`;
     return `<button class="sec" type="button" data-start="${k}"><span class="n">${i + 1}</span><h3>${SECS[k].name}</h3><span class="cnt"><b>${r}</b>枚${dn}</span></button>`;
   }).join("");
-  const any = ORDER.some(k => remaining(k));
+  const any = ORDER.some(k => todo(k));
   // 音声で復習：今日答えたカードがあれば今日の分、なければ昨日の分
   const nT = studiedOn(today).length, nY = nT ? 0 : studiedOn(today - 1).length;
   $("dash").innerHTML = weekHTML() + `<div class="plan">${rows}</div>` +
@@ -801,7 +809,7 @@ function renderDash(){
 }
 $("dash").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
-  if (b.id === "goAll"){ const k = ORDER.find(k => remaining(k)); if (k) startSession(k, true); }
+  if (b.id === "goAll"){ const k = ORDER.find(k => todo(k)); if (k) startSession(k, true); }
   else if (b.id === "goListen") openListen(+b.dataset.back);
   else if (b.dataset.more){ addMore(b.dataset.more); startSession(b.dataset.more, false); }
   else if (b.dataset.start) startSession(b.dataset.start, false);
@@ -889,7 +897,7 @@ function renderStudy(){
   prefetchCur();
   const sec = SECS[S.k];
   if (!S.cur){
-    const nxt = S.chain ? ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => remaining(k)) : null;
+    const nxt = S.chain ? ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => todo(k)) : null;
     const waitL = S.k !== "d" && S.learn.length ? Math.max(1, Math.round((state(S.learn[0]).due - Date.now()) / 60000)) : 0;
     box.innerHTML = `<div class="wait">` + (waitL ? `<h3>あと約${waitL}分で、学習中のカードがまた出ます</h3><p>${sec.name}の残りは学習中の ${S.learn.length}枚だけです。</p><button class="btn pri" id="now" type="button">今すぐ続ける</button>` : `<h3>${sec.name}は終わりました</h3>` + moreBtn(S.k, true)) +
       (nxt ? `<button class="btn pri" id="goNext" type="button">次へ：${SECS[nxt].name}</button>` : "") +
@@ -938,7 +946,7 @@ $("study").addEventListener("click", e => {
   if (t.closest(".imgs")) return; // 画像を触っても次へ進まないように
   if (id === "now"){ const c = S.learn[0]; S.cur = c; S.revealed = false; return renderStudy(); }
   if (t.closest("[data-more]")){ addMore(S.k); return startSession(S.k, S.chain); }
-  if (id === "goNext"){ const nxt = ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => remaining(k)); return startSession(nxt, true); }
+  if (id === "goNext"){ const nxt = ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => todo(k)); return startSession(nxt, true); }
   if (id === "spk"){ e.stopPropagation(); return speakCur(); }
   if (id === "spkEx"){ e.stopPropagation(); return speakText(firstEnglishLine(BY[S.cur].b)); }
   if (id === "bNg" || id === "bHard") return answer(false);
