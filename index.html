@@ -121,6 +121,21 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .acts small{display:block;font-weight:500;font-size:12px;opacity:.8}
 .subacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .subacts button{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--sub)}
+.subacts a{display:inline-flex;align-items:center;white-space:pre;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:4px 10px;min-height:36px;color:var(--brand);text-decoration:none}
+.subacts .tool{color:var(--brand)}
+.subacts .gap{flex:1 1 0}
+.card .bt{display:grid;gap:8px;align-content:start}
+/* 画像：PC は文の右、スマホは文の上（どちらもスクロールしなくても見える位置） */
+.card .back.wi{align-items:start}
+@media(min-width:641px){.card .back.wi{grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:8px 20px}.card .back.wi .imgs{order:2;justify-content:flex-end}}
+@media(max-width:640px){.imgs img{max-height:150px!important}.subacts .gap{flex-basis:100%!important;height:0;margin-top:-8px}}
+.imgs{display:flex;flex-wrap:wrap;gap:8px}
+.imgs figure{margin:0;position:relative;min-width:90px;min-height:70px;background:var(--bg);border-radius:10px;overflow:hidden}
+.imgs img{display:block;max-width:100%;max-height:240px;border-radius:10px}
+.imgs button{position:absolute;right:6px;top:6px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:1}
+.addimg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:12px;border:1px dashed var(--border);border-radius:12px;background:var(--surface)}
+.addimg .btn{font-size:14px;display:inline-flex;align-items:center;cursor:pointer}
+.addimg p{flex-basis:100%;margin:0;font-size:12.5px;color:var(--sub)}
 .acts .k{opacity:.7}
 .subacts .k{opacity:.55;font-size:.9em}
 @media(hover:none){.acts .k,.subacts .k,.listen .hintline .k{display:none}}
@@ -615,7 +630,7 @@ function endSession(){
 }
 function nextCard(){
   const S = session; if (!S) return;
-  S.revealed = false; S.showJa = false;
+  S.revealed = false; S.showJa = false; S.addImg = false;
   if (S.k === "d"){ S.cur = S.list[S.pos] || null; return renderStudy(); }
   const now = Date.now();
   S.learn.sort((x, y) => state(x).due - state(y).due);
@@ -680,6 +695,7 @@ function reveal(){
 }
 // 表を出した時点で裏の音声を取りに行き、めくったらすぐ鳴るようにする
 function prefetchCur(){
+  if (session?.cur) imgsOf(session.cur).forEach(imgSrc);
   const S = session; if (!S || !S.cur || !AUDIO) return;
   const c = BY[S.cur]; if (!c) return;
   const ts = S.k === "a" ? [c.b] : S.k === "d" ? [dailyCard(S.cur).f] : [c.f, firstEnglishLine(c.b)];
@@ -759,6 +775,82 @@ $("dash").addEventListener("click", e => {
   else if (b.dataset.start) startSession(b.dataset.start, false);
 });
 
+/* ================= 調べる・画像を足す（2026-12-22 本人の依頼） ================= */
+// 調べる：Google を別のタブで開く。画像：コピーした画像か写真を小さくして secret gist に置き、カードの裏に出す
+// 画像の場所は marks["img:カードID"] = { img: [raw の URL], at } に入れる。marks は端末どうしで新しいほうを残すので、同期の仕組みを変えずに済む
+const imgsOf = id => marks["img:" + id]?.img || [];
+function lookTerm(id){
+  const c = BY[id]; if (!c) return "";
+  // 「pull it/that off」は「pull it off」に、かっこの補足と ~ は外す
+  return String((c.k === "a" ? c.b : c.f) || "").replace(/[(（\[][^)）\]]*[)）\]]/g, " ").replace(/([A-Za-z']+)(?:\/[A-Za-z']+)+/g, "$1").replace(/[~〜…]|\.\.\./g, " ").replace(/\s+/g, " ").trim();
+}
+const lookUrl = (id, img) => "https://www.google.com/search?" + (img ? "udm=2&q=" + encodeURIComponent(lookTerm(id) + " meaning") : "q=" + encodeURIComponent(lookTerm(id) + " 意味 ニュアンス 語源"));
+const lookOpen = img => window.open(lookUrl(session.cur, img), "_blank", "noopener");
+const toolsHTML = id => `<span class="gap"></span><a id="aLook" href="${esc(lookUrl(id))}" target="_blank" rel="noopener">🔍 ニュアンス・語源<span class="k"> G</span></a><a id="aImg" href="${esc(lookUrl(id, true))}" target="_blank" rel="noopener">画像を探す<span class="k"> I</span></a><button class="tool" id="bAddImg" type="button" aria-expanded="${!!session.addImg}">＋ 画像を追加</button>`;
+const addImgHTML = () => session.addImg ? `<div class="addimg"><button class="btn" id="bPaste" type="button">コピーした画像を貼る</button><label class="btn">写真から選ぶ<input type="file" id="fImg" accept="image/*" hidden></label><p>画像を長押し（PC では右クリック）して「コピー」してから、ここで貼ります。PC では Ctrl+V だけでも追加できます。</p></div>` : "";
+const imgsHTML = id => imgsOf(id).length ? `<div class="imgs">${imgsOf(id).map((u, i) => `<figure><img data-u="${esc(u)}" alt="ニュアンスの画像"><button type="button" data-delimg="${i}" aria-label="この画像をはずす">✕</button></figure>`).join("")}</div>` : "";
+const imgMemo = new Map();
+function imgSrc(u){
+  if (imgMemo.has(u)) return imgMemo.get(u);
+  const p = (async () => {
+    let cache = null; try { cache = await caches.open("my-english-images-v1"); } catch (e) {}
+    let r = cache && await cache.match(u);
+    if (!r){ r = await fetch(u); if (!r.ok) return null; if (cache) cache.put(u, r.clone()).catch(() => {}); }
+    const t = await r.text(); return t.startsWith("data:image/") ? t : null;
+  })().catch(() => null);
+  imgMemo.set(u, p); p.then(t => { if (!t) imgMemo.delete(u); });
+  return p;
+}
+function fillImgs(){ document.querySelectorAll("#study img[data-u]").forEach(async el => { const t = await imgSrc(el.dataset.u); if (t) el.src = t; else el.alt = "画像を読み込めませんでした"; }); }
+// 長い辺 900px までに縮めて JPEG にする。200KB を超えたら画質を下げる
+async function shrinkImg(blob){
+  const o = URL.createObjectURL(blob);
+  try {
+    const im = new Image(); im.src = o; await im.decode();
+    const w0 = im.naturalWidth || 600, h0 = im.naturalHeight || 400, k = Math.min(1, 900 / Math.max(w0, h0));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    let q = .85, d = c.toDataURL("image/jpeg", q);
+    while (d.length > 270000 && q > .4){ q -= .15; d = c.toDataURL("image/jpeg", q); }
+    return d;
+  } finally { URL.revokeObjectURL(o); }
+}
+// 1つの gist に20枚まで。更新の返事に全部の中身が付いてくるので、増えすぎると遅くなるため
+async function uploadImg(data){
+  const name = Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ".txt", files = { [name]: { content: data } };
+  let g = null, at = null; try { at = JSON.parse(ls.get("img-gist")); } catch (e) {}
+  if (at && at.n < 20){ try { g = await gh("/gists/" + at.id, { method: "PATCH", body: JSON.stringify({ files }) }); } catch (e) { if (e.status !== 404) throw e; } }
+  if (!g) g = await gh("/gists", { method: "POST", body: JSON.stringify({ description: "my-english-images", public: false, files }) });
+  ls.set("img-gist", JSON.stringify({ id: g.id, n: Object.keys(g.files).length }));
+  return g.files[name].raw_url;
+}
+let imgBusy = false;
+async function addImage(blob){
+  const S = session; if (!S?.cur || imgBusy) return;
+  const id = S.cur; imgBusy = true; toast("画像を追加しています…");
+  try {
+    const data = await shrinkImg(blob), u = await uploadImg(data);
+    imgMemo.set(u, Promise.resolve(data));
+    try { const c = await caches.open("my-english-images-v1"); await c.put(u, new Response(data)); } catch (e) {}
+    setImgs(id, [...imgsOf(id), u]); toast("カードの裏に画像を追加しました");
+    if (session?.cur === id){ session.addImg = false; if (session.k === "d") session.showJa = true; renderStudy(); }
+  } catch (e) { toast(e.status ? "画像を保存できませんでした。少し待ってからもう一度試してください。" : "この画像は読み込めませんでした。別の画像で試してください。"); }
+  imgBusy = false;
+}
+function setImgs(id, img){ marks["img:" + id] = { img, at: Date.now() }; markDirty(); }
+async function pasteImg(){
+  try {
+    for (const it of await navigator.clipboard.read()){ const t = it.types.find(t => t.startsWith("image/")); if (t) return addImage(await it.getType(t)); }
+    toast("画像がコピーされていません。画像を「コピー」してから押してください。");
+  } catch (e) { toast("貼り付けが許可されませんでした。「写真から選ぶ」か、PC では Ctrl+V を使ってください。"); }
+}
+addEventListener("paste", e => {
+  if (e.target.matches?.("input,select,textarea") || (location.hash || "#today") !== "#today" || !session?.cur || !(session.revealed || session.k === "d")) return;
+  const f = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"))?.getAsFile();
+  if (f){ e.preventDefault(); addImage(f); } else toast("画像がコピーされていません。画像そのものをコピーしてください。");
+});
+$("study").addEventListener("change", e => { if (e.target.id === "fImg" && e.target.files[0]) addImage(e.target.files[0]); });
+
 /* ================= 画面：練習 ================= */
 function renderStudy(){
   const S = session, box = $("study"); if (!S) return;
@@ -782,30 +874,36 @@ function renderStudy(){
     box.className = "study daily";
     box.innerHTML = head + dots + `<div class="card" id="card" role="button" tabindex="0" aria-label="簡単として次へ">
       <div class="lab"><span>${esc(c.s || "")}</span>${state(S.cur)?.r === "hard" ? "<span>前回：難しい</span>" : ""}</div>
-      <div class="front">${esc(c.f)}</div>${S.showJa && c.j ? `<div class="jj">${esc(c.j)}</div>` : ""}
+      <div class="front">${esc(c.f)}</div>${S.showJa && c.j ? `<div class="jj">${esc(c.j)}</div>` : ""}${S.showJa ? imgsHTML(S.cur) : ""}
       <button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button></div>
       <div class="acts"><button class="hard" id="bHard" type="button">難しい<small class="k">A</small></button><button class="ok" id="bEasy" type="button">簡単<small class="k">Space</small></button></div>
-      <div class="subacts"><button id="bJa" type="button">訳<span class="k"> J</span></button><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button></div>`;
+      <div class="subacts"><button id="bJa" type="button">訳${imgsOf(S.cur).length ? "・画像" : ""}<span class="k"> J</span></button><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button>${toolsHTML(S.cur)}</div>` + addImgHTML();
   } else {
     const c = BY[S.cur], st = state(S.cur);
     box.className = "study";
     const ng = nextAP(st, false, true), okk = nextAP(st, true, true);
+    const wi = imgsOf(S.cur).length ? " wi" : "";
     const back = S.revealed ? (S.k === "a"
-      ? `<div class="back"><div class="en">${esc(c.b)}</div>${c.n ? `<div class="note">${esc(c.n)}</div>` : ""}</div>`
-      : `<div class="back"><div class="pb">${esc(c.b)}</div>${firstEnglishLine(c.b) ? `<div><button class="btn" id="spkEx" type="button">🔊 例文</button></div>` : ""}</div>`) : "";
+      ? `<div class="back${wi}">${imgsHTML(S.cur)}<div class="bt"><div class="en">${esc(c.b)}</div>${c.n ? `<div class="note">${esc(c.n)}</div>` : ""}</div></div>`
+      : `<div class="back${wi}">${imgsHTML(S.cur)}<div class="bt"><div class="pb">${esc(c.b)}</div>${firstEnglishLine(c.b) ? `<div><button class="btn" id="spkEx" type="button">🔊 例文</button></div>` : ""}</div></div>`) : "";
     box.innerHTML = head + `<div class="card" id="card" role="button" tabindex="0" aria-label="答えを見る">
       <div class="lab"><span>${esc(S.k === "a" ? c.s : c.d)}</span>${isNew(st) ? "<span>新しい</span>" : st.q === "rev" ? "" : "<span>学習中</span>"}</div>
       <div class="front">${esc(c.f)}</div>${back}
       ${S.revealed || S.k === "p" ? `<button class="spk" id="spk" type="button" aria-label="読み上げ">🔊</button>` : ""}</div>` +
       (S.revealed ? `<div class="acts"><button class="ng" id="bNg" type="button">できない<small><span class="k">A ・ </span>${label(ng)}後</small></button><button class="ok" id="bOk" type="button">できた<small><span class="k">Space ・ </span>${S.k === "a" && okk.q === "rev" && okk.ivl > LEARNED_DAYS ? "毎日見る英語へ" : label(okk) + "後"}</small></button></div>` : `<div class="acts"><button class="btn pri" id="bShow" type="button" style="grid-column:1/-1">答えを見る</button></div>`) +
-      `<div class="subacts"><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button></div>`;
+      `<div class="subacts"><button id="bUndo" type="button">戻る<span class="k"> Z</span></button><button id="bEx" type="button">はずす<span class="k"> X</span></button>${S.revealed ? toolsHTML(S.cur) : ""}</div>` + (S.revealed ? addImgHTML() : "");
   }
-  renderHead();
+  fillImgs(); renderHead();
 }
 $("study").addEventListener("click", e => {
   const t = e.target, S = session;
   const id = t.closest("button")?.id;
   if (id === "toDash") return endSession();
+  if (id === "bAddImg"){ S.addImg = !S.addImg; return renderStudy(); }
+  if (id === "bPaste") return pasteImg();
+  const del = t.closest("[data-delimg]");
+  if (del){ if (confirm("この画像をカードからはずしますか？")){ setImgs(S.cur, imgsOf(S.cur).filter((_, i) => i !== +del.dataset.delimg)); renderStudy(); } return; }
+  if (t.closest(".imgs")) return; // 画像を触っても次へ進まないように
   if (id === "now"){ const c = S.learn[0]; S.cur = c; S.revealed = false; return renderStudy(); }
   if (t.closest("[data-more]")){ addMore(S.k); return startSession(S.k, S.chain); }
   if (id === "goNext"){ const nxt = ORDER.slice(ORDER.indexOf(S.k) + 1).find(k => remaining(k)); return startSession(nxt, true); }
@@ -1106,6 +1204,7 @@ addEventListener("keydown", e => {
     if (k === "x" || k === "X") return exclude();
     if (k === "s" || k === "S") return speakCur();
     if (!S.cur){ if ((k === "m" || k === "M") && !S.learn?.length && moreLeft(S.k)){ addMore(S.k); startSession(S.k, S.chain); } return; }
+    if ((k === "g" || k === "G" || k === "i" || k === "I") && (S.revealed || S.k === "d")) return lookOpen(k === "i" || k === "I");
     if (S.k === "d"){
       if (k === " " || k === "ArrowRight"){ e.preventDefault(); return answer(true); }
       if (k === "a" || k === "A"){ e.preventDefault(); return answer(false); }
